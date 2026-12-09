@@ -1,0 +1,343 @@
+import { byUnitPrice, deals, search } from "./lib/catalog.js";
+import { groupList, listId, listText, toggle } from "./lib/list.js";
+import { formatPostal, postalProblem, province } from "./lib/geo.js";
+import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
+import { getLocal, getSession } from "./lib/storage.js";
+
+/** @typedef {import("./lib/types.js").Row} Row */
+/** @typedef {import("./lib/types.js").ListEntry} ListEntry */
+/** @typedef {import("./lib/types.js").Settings} Settings */
+
+/** @type {(id: string) => any} DOM lookups; the ids are all in app.html */
+const $ = (id) => document.getElementById(id);
+/**
+ * @type {{
+ *   rows: Row[], q: string, mode: "deals" | "search", sort: "unit" | "store" | "price" | null,
+ *   hidden: Set<string>, list: ListEntry[], listIds: Set<string>, shown: Row[],
+ *   settings?: Settings, today?: string,
+ *   grouped?: ReturnType<typeof groupList>,
+ * }}
+ */
+const state = { rows: [], q: "", mode: "deals", sort: null, hidden: new Set(), list: [], listIds: new Set(), shown: [] };
+const UNIT_NAMES = { "/100g": "per 100 g", "/100ml": "per 100 mL", "/ea": "per item", "/100sheets": "per 100 sheets", "/m": "per metre" };
+
+// Store badges: initials in each chain's colours (from its logo or site styles).
+const STORE_MARKS = {
+  "Metro": ["M", "#D81E05", "#fff"],
+  "Food Basics": ["FB", "#01893E", "#FDE500"],
+  "Super C": ["SC", "#FFD300", "#D81E05"],
+  "No Frills": ["NF", "#FFD700", "#000"],
+  "FreshCo": ["FC", "#C2D72F", "#042B21"],
+  "Sobeys": ["SB", "#35A131", "#fff"],
+  "Superstore": ["SS", "#194B9F", "#fff"],
+  "Loblaws": ["LB", "#F78E1E", "#000"],
+  "Zehrs": ["Z", "#EE3124", "#fff"],
+  "Farm Boy": ["FB", "#940A22", "#fff"],
+  "Walmart": ["W", "#0071DC", "#FFC220"],
+};
+
+const storeMark = (store) =>
+  STORE_MARKS[store] ?? [store.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase(), "#8a8a84", "#fff"];
+
+function mark(store, small = false) {
+  const [abbr, bg, fg] = storeMark(store); // initials: two letters at most
+  return `<span class="mark${small ? " small" : ""}" style="--mark-bg:${bg};--mark-fg:${fg}" title="${esc(store)}" aria-hidden="true">${esc(abbr.slice(0, 2))}</span>`;
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const money = (n) => "$" + n.toFixed(2);
+
+// --- data ---------------------------------------------------------------------------
+
+async function loadData() {
+  // rows, settings and the list only: price history is large and only the worker needs it
+  const keys = (await chrome.storage.local.getKeys()).filter((k) => k.startsWith("rows:") || k === "settings" || k === "list");
+  const all = /** @type {Partial<import("./lib/storage.js").Local>} */ (await chrome.storage.local.get(/** @type {any} */ (keys)));
+  const sets = /** @type {import("./lib/types.js").SavedRows[]} */ (Object.entries(all).filter(([k]) => k.startsWith("rows:")).map(([, v]) => v));
+  state.rows = sets.flatMap((s) => s.rows);
+  state.settings = /** @type {Settings | undefined} */ (all.settings);
+  state.list = /** @type {ListEntry[] | undefined} */ (all.list) ?? [];
+  state.listIds = new Set(state.list.map((e) => e.id));
+  const newest = sets.map((s) => s.ingestedAt).sort().at(-1) ?? "";
+  $("subtitle").textContent = state.rows.length
+    ? `· ${state.rows.length.toLocaleString()} items · updated ${new Date(newest).toLocaleDateString()}` : "";
+  const names = sets.map((s) => s.store).sort();
+  $("storeChips").innerHTML = names.length > 1 ? names.map((n) =>
+    `<button class="chip" aria-pressed="${!state.hidden.has(n)}" data-store="${esc(n)}" style="--mark-bg:${storeMark(n)[1]};--mark-fg:${storeMark(n)[2]}">${esc(n)}</button>`).join(" ") : "";
+  renderSettings(sets);
+  refresh();
+  renderList();
+}
+
+// --- results ------------------------------------------------------------------------
+
+function refresh() {
+  state.q = $("q").value.trim();
+  state.mode = state.q ? "search" : "deals";
+  render();
+}
+
+// Returns the rows in order and, unless sorting by price, the heading each row falls under.
+function sorted(rows) {
+  const sort = state.sort ?? "unit";
+  const r = [...rows];
+  if (sort === "unit") r.sort(byUnitPrice);
+  if (sort === "store") r.sort((a, b) => a.store.localeCompare(b.store) || byUnitPrice(a, b));
+  if (sort === "price") r.sort((a, b) => a.price - b.price);
+  document.querySelectorAll("[data-sort]").forEach((b) => b.setAttribute("aria-pressed", String(/** @type {HTMLElement} */ (b).dataset.sort === sort)));
+  const heading = { unit: (x) => esc(UNIT_NAMES[x.unitLabel] ?? "unknown size"), store: (x) => `${mark(x.store, true)}${esc(x.store)}` }[sort] ?? null;
+  return { rows: r, heading };
+}
+
+function item(r, i) {
+  const brand = r.brand ? `<b>${esc(r.brand)}</b> ` : "";
+  const per = r.unitPrice != null ? `${money(r.unitPrice)} ${esc(r.unitLabel.replace("/100", "/100 ").replace("ml", "mL"))}` : "unit price ?";
+  const was = r.regularPrice > r.price ? `<s>${money(r.regularPrice)}</s>` : "";
+  const off = r.pctOff ? `<span class="off">${Math.round(r.pctOff)}% off</span>` : "";
+  const flag = r.flags.length ? `<span class="flag" title="${esc(r.flags.join("; "))}">check price</span>` : "";
+  // sold by weight ("/kg", "/lb"): the shelf price is per weight, so say so
+  const byWeight = r.size?.startsWith("/");
+  const suffix = byWeight ? `<small>${esc(r.size)}</small>` : "";
+  const size = byWeight ? "sold by weight" : r.size ?? "size ?";
+  const ends = endLabel(r.endsAt, state.today);
+  const endsHtml = ends ? ` · <span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${ends}</span>` : "";
+  return `<li>
+    ${mark(r.store)}<div class="name">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${brand}${esc(r.name)}</a>` : `${brand}${esc(r.name)}`}${flag}</div><div class="price">${was}${money(r.price)}${suffix}</div>${clipButton(r, i)}
+    <div class="meta">${esc(size)} · ${esc(r.store)}${r.offer ? ` · <span class="offer">${esc(r.offer)}</span>` : ""}${endsHtml}</div><div class="unit">${per}${off}</div>
+  </li>`;
+}
+
+function render() {
+  if (!state.rows.length) {
+    $("status").textContent = "";
+    $("results").innerHTML = state.settings?.postalCode
+      ? `<div class="empty">No flyers yet. Press <b>Update flyers</b>: every store takes about 20 seconds in all.</div>`
+      : `<div class="empty">Enter your postal code in settings (the gear at the top) to find the flyers near you.</div>`;
+    return;
+  }
+  // sales that ended since the last fetch are left out until the store is fetched again
+  state.today = localDay();
+  const live = state.rows.filter((r) => !hasEnded(r.endsAt, state.today));
+  const ended = state.rows.length - live.length;
+  const visible = live.filter((r) => !state.hidden.has(r.store));
+  const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
+  const { rows, heading } = sorted(matched);
+  $("status").textContent = (state.mode === "deals"
+    ? `Top deals this week · ${rows.length} items`
+    : `${rows.length} match${rows.length === 1 ? "" : "es"} for “${state.q}”`) +
+    (ended ? ` · ${ended.toLocaleString()} ended sale${ended === 1 ? "" : "s"} hidden` : "");
+  if (!rows.length) {
+    $("results").innerHTML = `<div class="empty">${state.mode === "search" ? "Nothing in this week's flyers." : "No discounts found."}</div>`;
+    return;
+  }
+  state.shown = rows.slice(0, 300); // what the clip buttons' indexes refer to
+  if (!heading) { $("results").innerHTML = `<ul>${state.shown.map(item).join("")}</ul>`; return; }
+  let html = "", label;
+  for (const [i, r] of state.shown.entries()) {
+    const l = heading(r);
+    if (l !== label) {
+      html += `${label === undefined ? "" : "</ul>"}<div class="group">${l}</div><ul>`;
+      label = l;
+    }
+    html += item(r, i);
+  }
+  $("results").innerHTML = html + "</ul>";
+}
+
+// --- grocery list ---------------------------------------------------------------------
+
+function clipButton(r, i) {
+  const on = state.listIds.has(listId(r));
+  return `<button class="clip" data-clip="${i}" aria-pressed="${on}" title="${on ? "On your list (click to remove)" : "Add to your list"}" aria-label="${on ? "Remove from list" : "Add to list"}">${on ? "✓" : "+"}</button>`;
+}
+
+const saveList = (list) => chrome.storage.local.set({ list });
+
+// "$8.88", "$8.88 + 1 by weight", "1 by weight"
+const listSum = (total, weighed) => [total || !weighed ? money(total) : "", weighed ? `${weighed} by weight` : ""].filter(Boolean).join(" + ");
+
+function renderList() {
+  state.listIds = new Set(state.list.map((e) => e.id));
+  const left = state.list.filter((e) => !e.done).length;
+  $("listCount").hidden = !state.list.length;
+  $("listCount").textContent = left || "✓";
+  const grouped = groupList(state.list, state.rows);
+  state.grouped = grouped;
+  $("listFoot").hidden = !state.list.length;
+  if (!state.list.length) {
+    $("listBody").innerHTML = `<div class="empty">Nothing on your list yet. Press <b>+</b> next to an item to add it.</div>`;
+    return;
+  }
+  $("listTotal").textContent = `${left} item${left === 1 ? "" : "s"} · ${listSum(grouped.total, grouped.byWeight)}`;
+  $("listBody").innerHTML = grouped.groups.map((g) => `<div class="group"><span>${mark(g.store, true)}${esc(g.store)}</span><span>${listSum(g.total, g.byWeight)}</span></div><ul>${
+    g.items.map((it) => {
+      const name = `${it.brand ? `<b>${esc(it.brand)}</b> ` : ""}${esc(it.name)}`;
+      const byWeight = it.size?.startsWith("/");
+      const saleEnded = hasEnded(it.endsAt, state.today ?? localDay());
+      const ends = !saleEnded && endLabel(it.endsAt, state.today ?? localDay());
+      const meta = [byWeight ? "sold by weight" : it.size, it.offer,
+        it.ended ? `<span class="ended">not in this week's flyer</span>` : saleEnded ? `<span class="ended">sale ended</span>` : ends ? `<span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${ends}</span>` : null].filter(Boolean);
+      return `<li class="${it.done ? "done" : ""}">
+        <input type="checkbox" data-done="${esc(it.id)}" ${it.done ? "checked" : ""} aria-label="Got it">
+        <div><div class="name">${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}</div>
+          <div class="meta">${meta.map((m) => (m.startsWith("<") ? m : esc(m))).join(" · ")}</div></div>
+        <div class="price">${it.price != null ? money(it.price) : ""}${byWeight ? `<small>${esc(it.size)}</small>` : ""}</div>
+        <button class="icon small" data-remove="${esc(it.id)}" title="Remove" aria-label="Remove">✕</button>
+      </li>`;
+    }).join("")}</ul>`).join("");
+}
+
+$("results").addEventListener("click", (e) => {
+  const b = e.target.closest(".clip");
+  if (!b) return;
+  const row = state.shown[+b.dataset.clip];
+  if (row) saveList(toggle(state.list, row));
+});
+$("listBody").addEventListener("change", (e) => {
+  const id = e.target.dataset.done;
+  if (id) saveList(state.list.map((x) => (x.id === id ? { ...x, done: e.target.checked } : x)));
+});
+$("listBody").addEventListener("click", (e) => {
+  const id = e.target.closest("[data-remove]")?.dataset.remove;
+  if (id) saveList(state.list.filter((x) => x.id !== id));
+});
+$("openList").addEventListener("click", () => $("listDialog").showModal());
+$("closeList").addEventListener("click", () => $("listDialog").close());
+$("listDialog").addEventListener("click", (e) => { if (e.target === $("listDialog")) $("listDialog").close(); });
+$("copyList").addEventListener("click", async () => {
+  await navigator.clipboard.writeText(listText(state.grouped ?? groupList(state.list, state.rows)));
+  $("copyList").textContent = "Copied";
+  setTimeout(() => { $("copyList").textContent = "Copy as text"; }, 1500);
+});
+$("clearDone").addEventListener("click", () => saveList(state.list.filter((x) => !x.done)));
+$("clearList").addEventListener("click", () => { if (confirm("Clear the whole list?")) saveList([]); });
+
+// --- settings, status, export --------------------------------------------------------
+
+function renderSettings(sets) {
+  if (document.activeElement !== $("postal")) {
+    $("postal").value = state.settings?.postalCode ?? "";
+    // a code saved before it was checked may not be valid
+    const saved = state.settings?.postalCode;
+    showPostal(saved ? "saved" : "", (saved && postalProblem(saved)) || undefined);
+  }
+  if (state.settings?.postalCode) $("postalNeeded").hidden = true;
+  const here = province(state.settings?.postalCode);
+  chrome.alarms.get("flyers").then((a) => {
+    if (a) $("nextRefresh").textContent = `next: ${new Date(a.scheduledTime).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
+  });
+  const byName = Object.fromEntries(sets.map((s) => [s.store, s]));
+  $("storeSettings").innerHTML = (state.settings?.stores ?? []).map((s, i) => {
+    const got = byName[s.name];
+    const info = got
+      ? `${got.rows.length.toLocaleString()} items · ${new Date(got.ingestedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}`
+      : here && s.provinces && !s.provinces.includes(here) ? `no stores in ${here}`
+      : s.enabled ? "not fetched yet" : "off";
+    return `<li><label><input type="checkbox" data-i="${i}" ${s.enabled ? "checked" : ""}> ${mark(s.name, true)}${esc(s.name)}</label>
+      <span class="meta">${info}</span></li>`;
+  }).join("");
+}
+
+async function showStatus() {
+  const status = await getSession("status");
+  $("update").disabled = !!status?.running;
+  const running = !!status?.running;
+  $("update").textContent = running ? `Updating… ${status.done ?? 0} of ${status.total ?? "?"} done` : "Update flyers";
+  // what each store being fetched is doing now ("Metro: page 12 of 36 · 504 items")
+  const active = Object.entries(status?.active ?? {});
+  $("progress").hidden = !running || !active.length;
+  $("progress").innerHTML = active.map(([name, msg]) => `<span>${mark(name, true)}${esc(name)}: ${esc(msg)}</span>`).join("");
+  $("log").textContent = (status?.log ?? []).join("\n") || "No updates yet.";
+}
+
+async function exportJson() {
+  const all = await chrome.storage.local.get(null);
+  const blob = new Blob([JSON.stringify(all, null, 1)], { type: "application/json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `flyerless-${new Date().toISOString().slice(0, 10)}.json` });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// --- events -------------------------------------------------------------------------
+
+let timer;
+$("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 60); });
+document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
+  state.sort = /** @type {any} */ (/** @type {HTMLElement} */ (b).dataset.sort);
+  render();
+}));
+$("storeChips").addEventListener("click", (e) => {
+  const s = e.target.dataset?.store; if (!s) return;
+  state.hidden.has(s) ? state.hidden.delete(s) : state.hidden.add(s);
+  e.target.setAttribute("aria-pressed", !state.hidden.has(s));
+  render();
+});
+$("storeSettings").addEventListener("change", async (e) => {
+  const i = e.target.dataset?.i; if (i === undefined || !state.settings) return;
+  state.settings.stores[i].enabled = e.target.checked;
+  await chrome.storage.local.set({ settings: state.settings });
+});
+// Postal code: checked when it's entered, saved only when valid, with a ✓ once saved.
+/** @type {Record<string, unknown> | null} */
+let fsaTable = null;
+/** @param {"saved" | ""} kind @param {string} [problem] */
+function showPostal(kind, problem) {
+  $("postalState").textContent = problem ?? (kind === "saved" ? "✓ Saved" : "");
+  $("postalState").className = problem ? "postalState bad" : "postalState good";
+  $("postal").setAttribute("aria-invalid", problem ? "true" : "false");
+}
+$("postal").addEventListener("input", () => showPostal(""));
+$("postal").addEventListener("change", async (e) => {
+  const postal = formatPostal(e.target.value);
+  e.target.value = postal;
+  const settings = await getLocal("settings");
+  if (!postal) {
+    await chrome.storage.local.set({ settings: { ...settings, postalCode: undefined } });
+    return showPostal("");
+  }
+  fsaTable ??= await (await fetch(chrome.runtime.getURL("data/fsa.json"))).json();
+  const problem = postalProblem(postal, fsaTable ?? undefined);
+  if (problem) return showPostal("", problem);
+  await chrome.storage.local.set({ settings: { ...settings, postalCode: postal } });
+  showPostal("saved");
+});
+// every flyer depends on where you are: without a postal code, ask for one instead
+function askForPostal() {
+  $("postalNeeded").hidden = false;
+  $("settings").showModal();
+  $("postal").focus();
+}
+$("update").addEventListener("click", () => {
+  if (!state.settings?.postalCode) askForPostal();
+  else chrome.runtime.sendMessage({ type: "update" });
+});
+// settings dialog: the gear opens it; the ✕, Esc or a click outside it closes it
+$("openSettings").addEventListener("click", () => $("settings").showModal());
+$("closeSettings").addEventListener("click", () => $("settings").close());
+$("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); });
+$("export").addEventListener("click", exportJson);
+$("clear").addEventListener("click", () => { $("clearConfirm").hidden = false; });
+$("clearYes").addEventListener("click", async () => {
+  const settings = await getLocal("settings");
+  await chrome.storage.local.clear();
+  await chrome.storage.local.set({ settings });
+  $("clearConfirm").hidden = true;
+});
+document.addEventListener("keydown", (e) => {
+  if ($("settings").open || $("listDialog").open) return; // Esc closes the dialog, and keys typed there stay there
+  if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
+  if (e.key === "Escape") { $("q").value = ""; state.sort = null; refresh(); }
+});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "session") showStatus();
+  else if (Object.keys(changes).length === 1 && changes.list) {
+    state.list = /** @type {ListEntry[] | undefined} */ (changes.list.newValue) ?? [];
+    renderList();
+    render(); // the clip buttons
+  }
+  else if (Object.keys(changes).some((k) => k.startsWith("rows:") || k === "settings")) loadData();
+});
+
+// first run: ask for the postal code, which most stores need
+loadData().then(() => { if (!state.settings?.postalCode) askForPostal(); });
+showStatus();

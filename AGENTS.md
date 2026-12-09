@@ -1,0 +1,170 @@
+# AGENTS.md
+
+Technical notes for agents working on Flyerless. The user-facing overview is in README.md.
+
+## Data sources
+
+- **Metro, Food Basics, Super C:** fetched directly from the flyer pages and parsed without an
+  LLM. The grid is filtered to the printed flyer ("Flyer & Deals"; "All Deals" lists every
+  promotion, ~12,000 products) and sorted A to Z. In the default order, products move between
+  pages from one request to the next. Pages hold ~42 new products plus a repeated featured
+  carousel, so a flyer is ~35 pages. Read to the last page the pagination shows, 4 at a time with
+  a 0.5 s pause between batches. Benchmark (2026-12-09): Metro (1,469 items) and Food Basics
+  (1,348) took 17 s together. Requests send the browser's cookies, so the picked store's flyer is
+  returned.
+- **Sobeys, FreshCo, No Frills, Superstore, Loblaws, Zehrs:** these sites block scripted requests
+  to their pages (Akamai bot protection). The services their pages call (Sobeys' and FreshCo's
+  Algolia product index; PC Express' API for the Loblaw banners) only answer the sites' own pages.
+  The extension makes the same calls from a page on each site: its `robots.txt`, loaded in a
+  hidden frame of an offscreen document (`offscreen.js`), where `content/relay.js` makes the
+  requests. No window or tab opens. The sites send `X-Frame-Options: SAMEORIGIN`, so a session
+  rule drops that header (and CSP) for those `robots.txt` frames only when they aren't in a tab,
+  i.e. only for the extension's own frame.
+  - Benchmark (2026-12-09, London, ON): Sobeys 1,603 items; FreshCo 733 (the index returns every
+    promotion running at the store, a few more than the printed flyer); No Frills 1,394;
+    Superstore 3,069; Loblaws 1,931. About 20 s per group of sites.
+  - For the Loblaw banners only the grocery aisles are read (Food, Household Supplies, Baby, Pet
+    Food). Two-thirds of Superstore's flyer is beauty, home and toys.
+  - These services are undocumented and can break whenever the sites change.
+- **Farm Boy:** the flyer is a Flipp embed, but the site serves a plain specials list per store
+  (`/weekly-flyer-specials/simple-flyer/`) that answers ordinary requests, so it's read directly.
+  About 100 items, sale prices only (no regular price), no product pages (items link to the store's
+  list). Its `robots.txt` asks for 10 s between requests, which the extension keeps. Farm Boy
+  publishes no store coordinates, so `extension/data/farmboy-stores.json` maps each store to its
+  postal area. Rebuild it with `node extension/scripts/farmboy-stores.mjs` (about 10 minutes; rerun
+  when stores open).
+
+- **Walmart:** walmart.ca answers scripted requests with a CAPTCHA, and its flyer page is a
+  Flipp embed, so `lib/flipp.js` reads Flipp's app API (`backflipp.wishabi.com`, undocumented)
+  instead. Don't use the embed's `flippenterprise.net` access token from Walmart's page; the
+  permission check refuses it.
+  - `/flyers?postal_code=<FSA>0A0` lists the area's flyers. The made-up `0A0` gives the same
+    flyers as a real code, so only the FSA leaves the browser. Three characters alone return
+    nothing. Flyers are regional (Montreal's differ from Toronto's).
+  - Walmart also lists catalogues ("Toy Shop", "Holiday Gifting"); the weekly one is named "Flyer".
+    `pickFlyer` takes the one running now.
+  - `/flyers/<id>` gives ~600-800 items (`display_type` 1 are products, 5 banners) with names and
+    prices, but only ~5% have a size in the name. `/items/<id>` has the size in `description`
+    ("Each. 454 g. #30303114."), `dollars_off` for the regular price, and `ttm_url` for the
+    walmart.ca product page. That's one request per item: 4 at once, 0.5 s between batches,
+    about 0.17 s each; 1-2 minutes for a flyer.
+  - Item ids are new every week (0 of 783 carried over), so `flippItems` caches details only for
+    the current flyer, which saves requests when the same flyer is fetched again. A 403 or 429
+    stops the fetch at once; what's cached is kept.
+  - Nothing marks an item's department (`category` is empty, and every `ttm_url` says
+    `utm_campaign=grocery`, toys included), so only items with one weight, volume or sheet size
+    are kept: about a third of the flyer.
+
+## Request pacing
+
+- Every outside request waits 50-300 ms first: `politeFetch` and `pause` in `lib/polite.js` for
+  the service worker, and the same wait inline in `content/relay.js` for requests made from a
+  store's page. Fixed pauses (Metro's 0.5 s, Farm Boy's 10 s, Walmart's 0.5 s) get it on top.
+
+## Store selection
+
+- No postal code, no fetch: `update()` logs a message and returns, `refreshStale()` does nothing,
+  and the app opens settings with a prompt instead of starting an update.
+- Metro-platform stores carry `provinces` (Metro ON/QC, Food Basics ON, Super C QC), since their
+  flyer is picked by cookie, not distance. `province()` in `lib/geo.js` maps the postal code's
+  first letter; stores outside it are skipped with a log line.
+
+- The user's postal code stays in the browser. Its first three characters (FSA) are looked up in
+  `extension/data/fsa.json` (postal area centres, from GeoNames, CC BY 4.0). The nearest store wins.
+- PC Express store lists include coordinates. A banner with no store within 25 km (Zehrs, for
+  London) is skipped.
+- Sobeys and FreshCo's store finder needs a token their pages generate, so the extension reads
+  their public store pages (listed in their sitemaps), checking URLs named after the user's town
+  first. The chosen store is kept until the postal code moves to another area.
+
+## Refresh schedule
+
+- Flyers switch on Thursdays. Every store refreshes at 6 a.m. Thursday (local time).
+- Once per browser session, any store whose data predates the latest switch refreshes. This covers
+  a closed browser or a failed fetch.
+- Every morning, a store with a sale that ended since its last fetch is fetched again, because some
+  sales end mid-week.
+
+## Sale end dates
+
+- Sobeys and FreshCo give each promotion's end date. The Loblaw banners give each deal's last day.
+  Farm Boy gives its specials' dates.
+- Metro, Food Basics and Super C give none, so their sales end with the flyer week (Wednesday).
+- Rows show "ends Sun" or "ends today". Ended sales are hidden until the store is fetched again.
+
+## Storage
+
+- All data lives in `chrome.storage.local`. Each store keeps one price per item per flyer week, for
+  12 weeks.
+- Typed storage reads are in `lib/storage.js`; shared shapes are in `lib/types.js`.
+
+## Unit price parsing
+
+`lib/units.js` parses sizes such as `500 g`, `1,5 kg`, `2 x 375 mL`, `12 un`, `/lb` and `/kg` into
+grams, millilitres, sheets, metres or items, then computes the unit price: per 100 g, per 100 mL,
+per 100 sheets, per metre, or per item.
+
+- Items sold by weight use the per-kg price.
+- Multi-buys ("2 for $8") are priced per item.
+- Vitamin doses ("60 x 10 mg") are priced per tablet.
+- Unit prices compare only within one unit type.
+
+## Price validation
+
+`lib/validate.js` flags an item as "check price" when:
+
+- its price is zero or over $500, or
+- it has at least 3 earlier weeks of prices and its unit price is more than 2x above or below the
+  median of those weeks (catches misreads such as `$59.90` for `$5.99`).
+
+## Module layout
+
+```
+extension/
+  manifest.json     MV3 manifest
+  background.js     service worker: stores, updates, schedule, saving
+  offscreen.js      hidden frames for sites that only answer their own pages
+  content/relay.js  makes those requests from inside the site's frame
+  app.html/.js/.css the app page
+  lib/              parsers and logic, no browser APIs: metro, pcexpress, sobeys, flipp,
+                    farmboy, units, validate, catalog, list, geo, schedule, polite;
+                    plus types.js and storage.js
+  data/             fsa.json, farmboy-stores.json
+  scripts/          farmboy-stores.mjs
+  test/             node --test
+```
+
+## Commands and checks
+
+- `just brave`: launches Brave with the extension from this checkout, using `.brave-profile/`.
+  Honors `BRAVE_BIN`.
+- `just setup`: `npm install` (dev only).
+- `just test`: runs `node --test` and `tsc`. `tsc` only reads the code; it uses JSDoc
+  `// @ts-check`-style types and no build step.
+- After changing extension code, re-run `just brave` or reload from `brave://extensions`.
+  Restarting the browser can keep an old service worker running.
+
+## Packaging and release
+
+- Modelled on `davegallant/rfd-enhancement-suite`. `scripts/stage-extension.mjs` copies an
+  allowlist from `extension/` into `dist/extension`; add new runtime files there or they won't
+  ship. `web-ext lint` and `web-ext build` run on the staged copy.
+- `.github/workflows/ci.yaml`: lint, build, tests and type check on pushes to main and on PRs.
+- `.github/workflows/publish.yaml`: on a `v*` tag, checks the tag matches the manifest version,
+  builds one zip for both stores, submits to the Chrome Web Store (`CWS_*` secrets) and Firefox
+  Add-ons (`AMO_JWT_*` secrets) when those secrets exist, and makes a GitHub release from the
+  `CHANGELOG.md` section for that version.
+- The manifest lists `background.scripts` (Firefox) beside `service_worker` (Chrome), a gecko id
+  of `flyerless@davegallant.ca`, and `locationInfo` as collected data, because the postal area
+  goes to Sobeys, FreshCo and Flipp.
+- Firefox doesn't run it yet. `web-ext lint` warns about `chrome.offscreen`, which Firefox lacks;
+  the hidden frames would have to live in Firefox's background page instead. `content/relay.js`
+  also checks `location.ancestorOrigins`, which Firefox doesn't have, and Firefox MV3 treats
+  host permissions as optional, so the app would have to request them.
+- Lint also warns about `innerHTML` in `app.js` (values go through `esc()`); AMO reviewers may ask.
+
+## Known fragility
+
+- Undocumented store endpoints and pages can change without notice. When a store breaks, check
+  the update log in settings first to see which store failed, then update its parser in `lib/`.
+- Within their provinces, Metro, Food Basics and Super C depend on the cookie-selected store.

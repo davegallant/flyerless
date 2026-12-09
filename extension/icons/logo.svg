@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#1f7a4d"/>
+  <!-- a price tag, tip to the upper left -->
+  <g transform="rotate(45 64 64)">
+    <path d="M26 64 L48 40 H100 V88 H48 Z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/>
+    <circle cx="50" cy="64" r="10" fill="#1f7a4d"/>
+  </g>
+</svg>

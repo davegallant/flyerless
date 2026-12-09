@@ -1,0 +1,18 @@
+{
+  // Type checking only: the extension stays plain JavaScript and loads as-is, with no build.
+  // Types come from JSDoc comments (lib/types.js) and @types/chrome.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["chrome", "node"],
+    "strict": true,
+    "noImplicitAny": false,
+    "skipLibCheck": true
+  },
+  "include": ["extension/**/*.js", "extension/**/*.mjs"]
+}

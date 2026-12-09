@@ -1,0 +1,20 @@
+{
+  "name": "flyerless",
+  "private": true,
+  "type": "module",
+  "description": "Dev tools only: tests, type checking and store packaging. The extension itself has no build step.",
+  "scripts": {
+    "stage": "node scripts/stage-extension.mjs",
+    "build": "npm run stage && web-ext build --overwrite-dest --source-dir dist/extension --artifacts-dir web-ext-artifacts",
+    "lint": "npm run stage && web-ext lint --source-dir dist/extension",
+    "start:firefox": "web-ext run --source-dir extension --url about:debugging",
+    "test": "cd extension && node --test",
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "web-ext": "^10.9.0"
+  }
+}

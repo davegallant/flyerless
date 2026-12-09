@@ -1,0 +1,17 @@
+# the test browser profile used by `just brave`
+.brave-profile/
+
+# local data from the old Python CLI
+*.db
+*.db-journal
+/config.toml
+inbox/
+.env
+
+# claude code worktrees
+.claude/worktrees/
+
+# dev tools and store packages
+node_modules/
+dist/
+web-ext-artifacts/

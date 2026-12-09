@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flyerless</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="icons/logo.svg" type="image/svg+xml">
+</head>
+<body>
+<main>
+  <header>
+    <div class="top">
+      <h1>flyerless <span id="subtitle"></span></h1>
+      <button id="update" class="primary">Update flyers</button>
+      <button id="openList" class="listBtn" title="Grocery list">List <span id="listCount" class="count" hidden></span></button>
+      <button id="openSettings" class="icon" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 .06-.94 7.07 7.07 0 0 0-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.71 8.87a.48.48 0 0 0 .12.61l2.03 1.58a7.4 7.4 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58ZM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z"/></svg>
+      </button>
+    </div>
+    <input id="q" type="search" placeholder="Search this week's flyers: peanut butter, coffee, chicken…" autofocus autocomplete="off">
+    <div class="bar">
+      <span id="storeChips"></span>
+      <span class="spacer"></span>
+      <span class="sort"><span>Sort</span>
+        <button class="chip" data-sort="unit">Unit price</button>
+        <button class="chip" data-sort="store">Store</button>
+        <button class="chip" data-sort="price">Price</button></span>
+    </div>
+  </header>
+  <div class="progress" id="progress" hidden></div>
+  <div class="status" id="status"></div>
+  <div id="results"></div>
+
+  <dialog id="listDialog" aria-labelledby="listTitle">
+    <div class="dialogHead">
+      <h2 id="listTitle">Grocery list</h2>
+      <button id="closeList" class="icon" title="Close" aria-label="Close">✕</button>
+    </div>
+    <div id="listBody"></div>
+    <div class="listFoot" id="listFoot">
+      <span id="listTotal"></span>
+      <span class="spacer"></span>
+      <button id="copyList">Copy as text</button>
+      <button id="clearDone">Remove ticked</button>
+      <button id="clearList" class="danger">Clear list</button>
+    </div>
+  </dialog>
+
+  <dialog id="settings" aria-labelledby="settingsTitle">
+    <div class="dialogHead">
+      <h2 id="settingsTitle">Settings</h2>
+      <button id="closeSettings" class="icon" title="Close" aria-label="Close">✕</button>
+    </div>
+    <section>
+      <label class="postal">Postal code <input id="postal" type="text" maxlength="7" autofocus placeholder="A1A 1A1" autocomplete="postal-code" aria-describedby="postalState">
+        <span id="postalState" class="postalState" role="status"></span></label>
+      <p id="postalNeeded" class="hint needed" hidden>Enter your postal code to find the flyers near you.</p>
+      <p class="hint">Flyers are for the stores nearest this postal code; Metro, Food Basics and Super C
+        are shown only in the provinces they're in. The code itself
+        stays in this browser; Sobeys and FreshCo get only the centre of its area (the first three
+        characters) to find the nearest store. Press <b>Update flyers</b> after changing it.</p>
+    </section>
+    <section>
+      <h2>Stores</h2>
+      <p class="hint">Every store is fetched in the background and nothing opens. Flyers change on
+        Thursdays: they refresh then (<span id="nextRefresh">Thursday, 6 a.m.</span>), or when the
+        browser starts if it was closed.</p>
+      <ul id="storeSettings" class="settings"></ul>
+    </section>
+    <section>
+      <h2>Last update</h2>
+      <pre id="log"></pre>
+    </section>
+    <section>
+      <h2>Data</h2>
+      <p class="hint">Everything lives in this browser profile. Export to keep a copy.</p>
+      <button id="export">Export JSON</button>
+      <button id="clear" class="danger">Delete all data</button>
+      <span id="clearConfirm" hidden>Sure? <button id="clearYes" class="danger">Yes, delete</button></span>
+    </section>
+  </dialog>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
