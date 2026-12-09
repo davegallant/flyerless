@@ -87,7 +87,9 @@ const SHOTS = store
     { out: "docs/store/screenshot-search.png", width: 1024, height: 640, scale: 1.25, search: term },
     { out: "docs/store/screenshot-deals.png", width: 1024, height: 640, scale: 1.25, search: "" },
     { out: "docs/store/screenshot-list.png", width: 1024, height: 640, scale: 1.25, search: "", dialog: "listDialog" },
-    { out: "docs/store/promo-tile.png", width: 440, height: 280, scale: 1, tile: true },
+    { out: "docs/store/promo-tile.png", width: 440, height: 280, scale: 1, html: promoTile() },
+    // the store asks for 96x96 artwork with 16 px of transparent padding
+    { out: "docs/store/icon-128.png", width: 128, height: 128, scale: 1, html: storeIcon(), transparent: true },
   ]
   : [{ out: "docs/screenshot.png", width: 1000, height: 820, scale: 2, search: term, noList: true }];
 
@@ -125,8 +127,9 @@ try {
 
   for (const shot of SHOTS) {
     await page("Emulation.setDeviceMetricsOverride", { width: shot.width, height: shot.height, deviceScaleFactor: shot.scale, mobile: false });
-    if (shot.tile) {
-      await page("Page.navigate", { url: `data:text/html;base64,${Buffer.from(promoTile()).toString("base64")}` });
+    if (shot.html) {
+      if (shot.transparent) await page("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
+      await page("Page.navigate", { url: `data:text/html;base64,${Buffer.from(shot.html).toString("base64")}` });
       await sleep(500);
     } else {
       await run(`chrome.storage.local.set({ list: ${JSON.stringify(shot.noList ? [] : list)} })`);
@@ -148,6 +151,13 @@ try {
   browser.kill();
   await sleep(500);
   rmSync(profile, { recursive: true, force: true });
+}
+
+// The store icon: the extension's icon at 96 px, centred in a transparent 128 px square.
+function storeIcon() {
+  const icon = readFileSync(join(extDir, "icons", "logo.svg"), "utf8");
+  return `<!DOCTYPE html><html><body style="margin:0;background:transparent">
+    <div style="width:96px;height:96px;margin:16px">${icon}</div></body></html>`;
 }
 
 // The store's small promo tile: the icon, the name and the tagline on the brand green.
