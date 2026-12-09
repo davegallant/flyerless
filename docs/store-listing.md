@@ -11,16 +11,16 @@ the store signs the package itself.
 
 ## Store listing
 
-**Description:**
+**Description:** don't list the store names. The store rejected 0.1.0 for "keyword spam" over
+that list; the README has it instead.
 
 ```
 Flyerless puts this week's grocery flyers from the stores near you into one searchable list,
 ranked by unit price (per 100 g, per 100 mL, per item) instead of sticker price, so you can see
 which deal is really cheapest.
 
-Stores (Canada): Metro, Food Basics, Super C, No Frills, Real Canadian Superstore, Loblaws,
-Zehrs, FreshCo, Sobeys, Farm Boy and Walmart. Enter your postal code and Flyerless picks the
-nearest store of each chain.
+It reads the weekly flyers of 11 major Canadian grocery chains (the full list is on the
+homepage). Enter your postal code and Flyerless picks the nearest store of each chain.
 
 • Search every flyer at once: "coffee", "chicken", "peanut butter".
 • See the cheapest per 100 g or per item first, with sale and regular prices and how much is off.
@@ -32,8 +32,7 @@ nearest store of each chain.
 
 No account, no server, no ads, no tracking. Everything stays in your browser.
 
-Flyerless isn't affiliated with any of these stores. Store names are used only to say which
-flyers it reads.
+Flyerless is an independent project, not affiliated with any grocery store.
 ```
 
 - **Category:** Shopping
