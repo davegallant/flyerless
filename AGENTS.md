@@ -150,7 +150,7 @@ extension/
   `docs/screenshot.png`. It drives the DevTools protocol with Node's built-in WebSocket; no
   packages. Retake it when the app's look changes. The items are made up, not real prices.
 - `just store-images`: the same script with `--store` writes the Chrome Web Store images to
-  `docs/store/` (three 1280x800 screenshots and the 440x280 promo tile). The listing text is in
+  `docs/store/` (three 1280x800 screenshots, the 440x280 promo tile and the padded 128x128 store icon). The listing text is in
   `docs/store-listing.md`.
 - After changing extension code, re-run `just run` or reload from `brave://extensions`.
   Restarting the browser can keep an old service worker running.

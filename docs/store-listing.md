@@ -38,7 +38,8 @@ flyers it reads.
 
 - **Category:** Shopping
 - **Language:** English
-- **Store icon:** `extension/icons/icon-128.png`
+- **Store icon (128x128):** `docs/store/icon-128.png` (96 px artwork with transparent padding, as
+  the store asks)
 - **Screenshots (1280x800):** `docs/store/screenshot-search.png`, `screenshot-deals.png`,
   `screenshot-list.png`
 - **Small promo tile (440x280):** `docs/store/promo-tile.png`
