@@ -87,7 +87,8 @@ const SHOTS = store
     { out: "docs/store/screenshot-search.png", width: 1024, height: 640, scale: 1.25, search: term },
     { out: "docs/store/screenshot-deals.png", width: 1024, height: 640, scale: 1.25, search: "" },
     { out: "docs/store/screenshot-list.png", width: 1024, height: 640, scale: 1.25, search: "", dialog: "listDialog" },
-    { out: "docs/store/promo-tile.png", width: 440, height: 280, scale: 1, html: promoTile() },
+    { out: "docs/store/promo-tile.png", width: 440, height: 280, scale: 1, html: promoTile(440, 280) },
+    { out: "docs/store/marquee-tile.png", width: 1400, height: 560, scale: 1, html: promoTile(1400, 560) },
     // the store asks for 96x96 artwork with 16 px of transparent padding
     { out: "docs/store/icon-128.png", width: 128, height: 128, scale: 1, html: storeIcon(), transparent: true },
   ]
@@ -161,19 +162,20 @@ function storeIcon() {
 }
 
 // The store's small promo tile: the icon, the name and the tagline on the brand green.
-function promoTile() {
+function promoTile(width, height) {
+  const k = height / 280; // sizes below are for the small tile
   const icon = readFileSync(join(extDir, "icons", "logo.svg"), "utf8")
     .replace('<rect width="128" height="128" rx="28" fill="#1f7a4d"/>', '<rect width="128" height="128" rx="28" fill="#fff"/>')
     .replace('fill="#fff" stroke="#fff"', 'fill="#1f7a4d" stroke="#1f7a4d"')
     .replace('<circle cx="50" cy="64" r="10" fill="#1f7a4d"/>', '<circle cx="50" cy="64" r="10" fill="#fff"/>');
-  return `<!DOCTYPE html><html><body style="margin:0;width:440px;height:280px;background:#1f7a4d;color:#fff;
+  return `<!DOCTYPE html><html><body style="margin:0;width:${width}px;height:${height}px;background:#1f7a4d;color:#fff;
     font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:14px;text-align:center">
-    <div style="display:flex;align-items:center;gap:18px">
-      <div style="width:84px;height:84px">${icon}</div>
-      <div style="font-size:54px;font-weight:700;letter-spacing:-1px">Flyerless</div>
+    align-items:center;justify-content:center;gap:${14 * k}px;text-align:center">
+    <div style="display:flex;align-items:center;gap:${18 * k}px">
+      <div style="width:${84 * k}px;height:${84 * k}px">${icon}</div>
+      <div style="font-size:${54 * k}px;font-weight:700;letter-spacing:-${k}px">Flyerless</div>
     </div>
-    <div style="font-size:21px;opacity:.92">Every grocery flyer near you,<br>in one search</div>
+    <div style="font-size:${21 * k}px;opacity:.92">Every grocery flyer near you,<br>in one search</div>
   </body></html>`;
 }
 

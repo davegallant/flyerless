@@ -43,6 +43,7 @@ flyers it reads.
 - **Screenshots (1280x800):** `docs/store/screenshot-search.png`, `screenshot-deals.png`,
   `screenshot-list.png`
 - **Small promo tile (440x280):** `docs/store/promo-tile.png`
+- **Marquee promo tile (1400x560, optional):** `docs/store/marquee-tile.png`
 - **Homepage URL:** https://github.com/davegallant/flyerless
 - **Support URL:** https://github.com/davegallant/flyerless/issues
 
