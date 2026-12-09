@@ -7,6 +7,7 @@
     "stage": "node scripts/stage-extension.mjs",
     "build": "npm run stage && web-ext build --overwrite-dest --source-dir dist/extension --artifacts-dir web-ext-artifacts",
     "lint": "npm run stage && web-ext lint --source-dir dist/extension",
+    "screenshot": "node scripts/screenshot.mjs",
     "start:firefox": "web-ext run --source-dir extension --url about:debugging",
     "test": "cd extension && node --test",
     "typecheck": "tsc -p ."

@@ -37,6 +37,10 @@ lint:
 build:
     npm run build
 
+# retake docs/screenshot.png in headless Brave with sample items (optionally for another search)
+screenshot term="coffee":
+    BRAVE_BIN="{{brave_bin}}" node scripts/screenshot.mjs "{{term}}"
+
 # run the extension in a temporary Firefox profile (it doesn't work in Firefox yet: no offscreen API)
 firefox:
     npm run start:firefox

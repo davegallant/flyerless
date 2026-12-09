@@ -141,6 +141,11 @@ extension/
 - `just setup`: `npm install` (dev only).
 - `just test`: runs `node --test` and `tsc`. `tsc` only reads the code; it uses JSDoc
   `// @ts-check`-style types and no build step.
+- `just screenshot [term]`: `scripts/screenshot.mjs` starts headless Brave (a throwaway profile,
+  every outside host unresolvable), seeds `chrome.storage.local` with the sample items in the
+  script, run through `buildRows`, and a sample postal code, searches, and saves
+  `docs/screenshot.png`. It drives the DevTools protocol with Node's built-in WebSocket; no
+  packages. Retake it when the app's look changes. The items are made up, not real prices.
 - After changing extension code, re-run `just brave` or reload from `brave://extensions`.
   Restarting the browser can keep an old service worker running.
 

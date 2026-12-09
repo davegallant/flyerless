@@ -4,6 +4,8 @@ Find grocery deals faster. Flyerless shows this week's flyers from the stores ne
 searchable list, ranked by **unit price** (per 100 g, per 100 mL, per item) rather than sticker
 price, so you can see which deal is really cheapest.
 
+<img src="docs/screenshot.png" width="800" alt="Flyerless searching for coffee: results from seven stores, cheapest per 100 g first">
+
 It's a Chrome/Brave extension. There's no server and no account; everything stays in your browser.
 
 **Stores:** Metro, Food Basics, Super C, No Frills, Real Canadian Superstore, Loblaws, Zehrs,
@@ -105,6 +107,8 @@ Types are checked with TypeScript (`tsc`) using JSDoc comments; this only reads 
 - `just test` runs the tests and the type check.
 - `just lint` checks the store package with Firefox's add-on linter.
 - `just build` makes the store package, `web-ext-artifacts/flyerless-<version>.zip`.
+- `just screenshot` retakes `docs/screenshot.png` with sample items in headless Brave. Pass a
+  search term to show a different search: `just screenshot butter`.
 - After changing code, re-run `just brave`, or reload the extension in `brave://extensions`.
   Restarting the browser can keep running the old service worker.
 
