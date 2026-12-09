@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Take the README screenshot (docs/screenshot.png): start headless Brave with the extension
+// Take the README screenshot (docs/screenshot.png): start a headless browser with the extension
 // from this checkout and a throwaway profile, fill it with the sample items below, search, and
 // capture the app page. Nothing is fetched: every outside host is unresolvable.
 //
-//   node scripts/screenshot.mjs [search term]     (BRAVE_BIN picks another Chromium browser)
+//   node scripts/screenshot.mjs [search term]     (BROWSER_BIN picks the browser)
 //
 // Drives the browser over the DevTools protocol with Node's built-in WebSocket: no packages.
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,8 +18,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const extDir = join(root, "extension");
 const out = join(root, "docs", "screenshot.png");
 const term = process.argv[2] ?? "coffee";
-const brave = process.env.BRAVE_BIN ??
-  (process.platform === "darwin" ? "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" : "brave");
+const browserBin = execFileSync(join(root, "scripts", "browser.sh"), { encoding: "utf8" }).trim();
 const WIDTH = 1000;
 const HEIGHT = 820;
 
@@ -69,7 +68,7 @@ const seed = Object.fromEntries(Object.entries(SAMPLE).map(([store, items]) => [
 ]));
 
 const profile = mkdtempSync(join(tmpdir(), "flyerless-shot-"));
-const browser = spawn(brave, [
+const browser = spawn(browserBin, [
   "--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0",
   "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
   `--load-extension=${extDir}`, `--disable-extensions-except=${extDir}`,

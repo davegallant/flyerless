@@ -1,5 +1,5 @@
-# the test browser profile used by `just brave`
-.brave-profile/
+# the test browser profiles used by `just run`
+.*-profile/
 
 # local data from the old Python CLI
 *.db

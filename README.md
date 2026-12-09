@@ -25,9 +25,11 @@ It isn't in the browser stores yet, so you load it from a copy of this repositor
 The extension runs from that folder. After a `git pull`, click the reload arrow on its card in
 `brave://extensions`.
 
-**Just trying it out?** Run `just brave` instead. This starts Brave with the extension loaded from
-this folder, using a separate profile in `.brave-profile/` so your own Brave profile is untouched,
-and opens the app. Set `BRAVE_BIN` to use another Chromium browser.
+**Just trying it out?** Run `just run` instead. This starts Brave (or Chromium, or Chrome, if
+Brave isn't installed) with the extension loaded from this folder, and opens the app. It uses a
+separate profile, such as `.brave-profile/`, so your own profile is untouched. Set `BROWSER_BIN` to
+pick a browser. Recent Google Chrome versions may refuse to load the extension this way; use
+the steps above for Chrome.
 
 ## First run
 
@@ -107,9 +109,9 @@ Types are checked with TypeScript (`tsc`) using JSDoc comments; this only reads 
 - `just test` runs the tests and the type check.
 - `just lint` checks the store package with Firefox's add-on linter.
 - `just build` makes the store package, `web-ext-artifacts/flyerless-<version>.zip`.
-- `just screenshot` retakes `docs/screenshot.png` with sample items in headless Brave. Pass a
+- `just screenshot` retakes `docs/screenshot.png` with sample items in a headless browser. Pass a
   search term to show a different search: `just screenshot butter`.
-- After changing code, re-run `just brave`, or reload the extension in `brave://extensions`.
+- After changing code, re-run `just run`, or reload the extension in `brave://extensions`.
   Restarting the browser can keep running the old service worker.
 
 ## Releasing
