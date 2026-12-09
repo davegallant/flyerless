@@ -149,6 +149,9 @@ extension/
   script, run through `buildRows`, and a sample postal code, searches, and saves
   `docs/screenshot.png`. It drives the DevTools protocol with Node's built-in WebSocket; no
   packages. Retake it when the app's look changes. The items are made up, not real prices.
+- `just store-images`: the same script with `--store` writes the Chrome Web Store images to
+  `docs/store/` (three 1280x800 screenshots and the 440x280 promo tile). The listing text is in
+  `docs/store-listing.md`.
 - After changing extension code, re-run `just run` or reload from `brave://extensions`.
   Restarting the browser can keep an old service worker running.
 
@@ -163,8 +166,9 @@ extension/
   Add-ons (`AMO_JWT_*` secrets) when those secrets exist, and makes a GitHub release from the
   `CHANGELOG.md` section for that version.
 - The manifest lists `background.scripts` (Firefox) beside `service_worker` (Chrome), a gecko id
-  of `flyerless@davegallant.ca`, and `locationInfo` as collected data, because the postal area
-  goes to Sobeys, FreshCo and Flipp.
+  of `flyerless@davegallant.ca`, and `locationInfo` as collected data: the postal area goes to
+  Flipp, and the nearest store's number (worked out locally) to every other chain. Keep
+  `PRIVACY.md` and `docs/store-listing.md` in step when what's sent changes.
 - Firefox doesn't run it yet. It loads, but no store fetches. The port needs three changes:
   1. **Hidden frames:** `chrome.offscreen` doesn't exist in Firefox (`web-ext lint` warns about
      it). Firefox's background is a real page, so the frames from `offscreen.js` can live there.

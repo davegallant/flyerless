@@ -49,6 +49,10 @@ build:
 screenshot term="coffee":
     node scripts/screenshot.mjs "{{term}}"
 
+# retake the Chrome Web Store images in docs/store/ (1280x800 screenshots, 440x280 promo tile)
+store-images:
+    node scripts/screenshot.mjs --store
+
 # run the extension in a temporary Firefox profile (it doesn't work in Firefox yet: no offscreen API)
 firefox:
     npm run start:firefox

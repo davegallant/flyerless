@@ -71,6 +71,7 @@ $5.99.
 - Everything is stored in your browser (`chrome.storage.local`). Nothing is sent to a server.
 - Your postal code stays in the browser. It's used only to find your nearest store.
 - **Export JSON** in the settings saves a copy of your data.
+- Details are in the [privacy policy](PRIVACY.md).
 
 ## Where the flyers come from
 
@@ -128,7 +129,8 @@ Neither store listing exists yet. Until they do, a tag only makes the GitHub rel
 first upload is by hand:
 
 - **Chrome Web Store:** register as a developer (one-time US$5 fee), upload the zip from `just
-  build` in the developer dashboard, and fill in the listing and privacy details. Then add the
+  build` in the developer dashboard, and fill in the listing and privacy details from
+  [docs/store-listing.md](docs/store-listing.md) (images: `just store-images`). Then add the
   `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID` and
   `CWS_EXTENSION_ID` secrets to the GitHub repo.
 - **Firefox Add-ons:** wait until it runs in Firefox (see Limitations). Then submit the zip at
