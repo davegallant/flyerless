@@ -157,10 +157,16 @@ extension/
 - The manifest lists `background.scripts` (Firefox) beside `service_worker` (Chrome), a gecko id
   of `flyerless@davegallant.ca`, and `locationInfo` as collected data, because the postal area
   goes to Sobeys, FreshCo and Flipp.
-- Firefox doesn't run it yet. `web-ext lint` warns about `chrome.offscreen`, which Firefox lacks;
-  the hidden frames would have to live in Firefox's background page instead. `content/relay.js`
-  also checks `location.ancestorOrigins`, which Firefox doesn't have, and Firefox MV3 treats
-  host permissions as optional, so the app would have to request them.
+- Firefox doesn't run it yet. It loads, but no store fetches. The port needs three changes:
+  1. **Hidden frames:** `chrome.offscreen` doesn't exist in Firefox (`web-ext lint` warns about
+     it). Firefox's background is a real page, so the frames from `offscreen.js` can live there.
+     Only Sobeys, FreshCo and the Loblaw banners use them.
+  2. **Relay check:** `content/relay.js` uses `location.ancestorOrigins` to confirm the extension
+     framed it. Firefox lacks it; use another check, such as a token in the frame URL.
+  3. **Host permissions:** Firefox MV3 treats them as opt-in, so every store fails until the user
+     grants them. The app needs a button that calls `permissions.request`.
+  Test with `just firefox`. Then Firefox Add-ons, or self-hosted unlisted signing with an
+  `update_url`, become possible.
 - Lint also warns about `innerHTML` in `app.js` (values go through `esc()`); AMO reviewers may ask.
 
 ## Known fragility

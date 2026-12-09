@@ -136,7 +136,9 @@ first upload is by hand:
 - **Metro, Food Basics and Super C** only use your postal code to tell your province: Metro is in
   Ontario and Quebec, Food Basics in Ontario, Super C in Quebec. Within it, they show the flyer for
   the store you've picked on their websites, or a default store.
-- **Chromium only for now.** It needs Chrome's offscreen documents, which Firefox doesn't have.
+- **Chromium only for now.** It runs in Chrome and Brave, not Firefox. It loads in Firefox but
+  can't fetch flyers there: it relies on a few Chrome-only features, so it needs a small port
+  first.
 - **Desktop only.** Mobile Brave and Chrome don't run extensions.
 - **Search is plain text** on brand and name, ignoring accents, capitals and plurals. "peanut
   butter" also finds peanut butter cookies. There are no synonyms or categories.
