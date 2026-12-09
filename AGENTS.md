@@ -136,17 +136,20 @@ extension/
 
 ## Commands and checks
 
-- `just brave`: launches Brave with the extension from this checkout, using `.brave-profile/`.
-  Honors `BRAVE_BIN`.
+- `just run`: launches a browser with the extension from this checkout and a profile of its own
+  (`.brave-profile/`, `.chromium-profile/` or `.chrome-profile/`). `scripts/browser.sh` picks
+  the browser: `BROWSER_BIN`, else Brave, else Chromium, else Google Chrome. Chrome 137+ ignores
+  `--load-extension` by default; the recipe turns that check off, but newer versions may still
+  refuse.
 - `just setup`: `npm install` (dev only).
 - `just test`: runs `node --test` and `tsc`. `tsc` only reads the code; it uses JSDoc
   `// @ts-check`-style types and no build step.
-- `just screenshot [term]`: `scripts/screenshot.mjs` starts headless Brave (a throwaway profile,
+- `just screenshot [term]`: `scripts/screenshot.mjs` starts the same browser headless (a throwaway profile,
   every outside host unresolvable), seeds `chrome.storage.local` with the sample items in the
   script, run through `buildRows`, and a sample postal code, searches, and saves
   `docs/screenshot.png`. It drives the DevTools protocol with Node's built-in WebSocket; no
   packages. Retake it when the app's look changes. The items are made up, not real prices.
-- After changing extension code, re-run `just brave` or reload from `brave://extensions`.
+- After changing extension code, re-run `just run` or reload from `brave://extensions`.
   Restarting the browser can keep an old service worker running.
 
 ## Packaging and release

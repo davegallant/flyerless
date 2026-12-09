@@ -1,18 +1,26 @@
-brave_bin := env("BRAVE_BIN", if os() == "macos" { "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" } else { "brave" })
 ext_dir := justfile_directory() + "/extension"
-profile := justfile_directory() + "/.brave-profile"
 
 # list recipes
 default:
     @just --list
 
-# Uses its own profile in .brave-profile (your real Brave profile is untouched; data persists
-# between runs). Re-run after editing extension files; they're re-read on each launch.
-# restart Brave with the extension loaded from this checkout and open the app
-brave:
-    -pkill -f "user-data-dir={{profile}}"
+# Picks Brave, else Chromium, else Chrome (BROWSER_BIN overrides; see scripts/browser.sh). Uses its
+# own profile, .<browser>-profile, so your real profile is untouched; data persists between runs.
+# Re-run after editing extension files; they're re-read on each launch.
+# restart the browser with the extension loaded from this checkout and open the app
+run:
+    #!/bin/sh
+    set -e
+    bin=$(scripts/browser.sh)
+    case "$bin" in *[Bb]rave*) name=brave ;; *[Cc]hromium*) name=chromium ;; *) name=chrome ;; esac
+    profile="{{justfile_directory()}}/.$name-profile"
+    pkill -f "user-data-dir=$profile" || true
     sleep 1
-    "{{brave_bin}}" --user-data-dir="{{profile}}" --no-first-run --no-default-browser-check \
+    echo "Starting $bin"
+    # Google Chrome 137+ ignores --load-extension unless this feature is off, and newer
+    # versions may ignore it regardless; Brave and Chromium honour it
+    "$bin" --user-data-dir="$profile" --no-first-run --no-default-browser-check \
+        --disable-features=DisableLoadExtensionCommandLineSwitch \
         --load-extension="{{ext_dir}}" --disable-extensions-except="{{ext_dir}}" \
         "chrome-extension://$(just ext-id)/app.html" >/dev/null 2>&1 &
 
@@ -37,9 +45,9 @@ lint:
 build:
     npm run build
 
-# retake docs/screenshot.png in headless Brave with sample items (optionally for another search)
+# retake docs/screenshot.png in a headless browser with sample items (optionally for another search)
 screenshot term="coffee":
-    BRAVE_BIN="{{brave_bin}}" node scripts/screenshot.mjs "{{term}}"
+    node scripts/screenshot.mjs "{{term}}"
 
 # run the extension in a temporary Firefox profile (it doesn't work in Firefox yet: no offscreen API)
 firefox:
