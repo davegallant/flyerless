@@ -114,9 +114,10 @@ per 100 sheets, per metre, or per item.
 ## Search ranking
 
 `search()` in `lib/catalog.js` keeps rows where every search word (or its singular) starts a word
-in brand + name, ignoring case and accents. The app then splits them with `isBestMatch()`: best
-matches first, the rest in a collapsed "N more that mention…" section (open, with a hint, when
-there's no best match). The chosen sort applies within each.
+in brand + name, ignoring case and accents. The app then lists best matches (`isBestMatch()`)
+ahead of the rest within each heading of the chosen sort, in one list: nothing is hidden, since
+the guess is often wrong (Sobeys' "Frozen Pizza Bacon" counts as bacon, not pizza). Store
+categories (returned by Sobeys, FreshCo and PC Express, not stored yet) would do better.
 
 - A best match has the last search word as the name's head noun. Grocery names mostly end with
   what the thing is, but Sobeys, FreshCo and the Loblaw banners often put the flavour last

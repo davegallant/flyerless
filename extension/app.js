@@ -130,30 +130,36 @@ function render() {
   const ended = state.rows.length - live.length;
   const visible = live.filter((r) => !state.hidden.has(r.store));
   const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
-  // a search shows what is the thing first ("Bananas"), then what only mentions it ("Banana Bread")
-  const stats = headStats(state.rows);
-  const best = state.mode === "search" ? matched.filter((r) => isBestMatch(r, state.q, stats)) : matched;
-  const rest = state.mode === "search" ? matched.filter((r) => !isBestMatch(r, state.q, stats)) : [];
-  const top = sorted(best), more = sorted(rest);
+  const { rows, heading } = sorted(matched);
   $("status").textContent = (state.mode === "deals"
-    ? `Top deals this week · ${matched.length} items`
-    : `${matched.length} match${matched.length === 1 ? "" : "es"} for “${state.q}”`) +
+    ? `Top deals this week · ${rows.length} items`
+    : `${rows.length} match${rows.length === 1 ? "" : "es"} for “${state.q}”`) +
     (ended ? ` · ${ended.toLocaleString()} ended sale${ended === 1 ? "" : "s"} hidden` : "");
-  if (!matched.length) {
+  if (!rows.length) {
     $("results").innerHTML = `<div class="empty">${state.mode === "search" ? "Nothing in this week's flyers." : "No discounts found."}</div>`;
     return;
   }
-  state.shown = [...top.rows, ...more.rows].slice(0, 300); // what the clip buttons' indexes refer to
-  const nTop = Math.min(top.rows.length, 300);
-  let html = listHtml(state.shown.slice(0, nTop), top.heading, 0);
-  if (more.rows.length) {
-    const q = esc(state.q);
-    const n = more.rows.length;
-    html += nTop
-      ? `<details class="more"><summary>${n} more that mention “${q}”</summary>${listHtml(state.shown.slice(nTop), more.heading, nTop)}</details>`
-      : `<div class="hint">Nothing in this week's flyers is just “${q}”. These mention it:</div>${listHtml(state.shown.slice(nTop), more.heading, nTop)}`;
+  // a search lists what is the thing ("Bananas") before what only mentions it ("Banana Bread"),
+  // within each heading, keeping the chosen sort otherwise; nothing is hidden
+  state.shown = (state.mode === "search" ? bestFirst(rows, heading) : rows).slice(0, 300); // what the clip buttons' indexes refer to
+  $("results").innerHTML = listHtml(state.shown, heading, 0);
+}
+
+// Best matches ahead of the rest within each run of rows under one heading (the whole list
+// when there are no headings), so headings still appear once.
+function bestFirst(rows, heading) {
+  const stats = headStats(state.rows);
+  const out = [];
+  for (let i = 0; i < rows.length;) {
+    let j = i + 1;
+    while (j < rows.length && heading && heading(rows[j]) === heading(rows[i])) j++;
+    if (!heading) j = rows.length;
+    const run = rows.slice(i, j);
+    const best = run.filter((r) => isBestMatch(r, state.q, stats));
+    out.push(...best, ...run.filter((r) => !best.includes(r)));
+    i = j;
   }
-  $("results").innerHTML = html;
+  return out;
 }
 
 // Rows as lists under their headings; `offset` keeps clip indexes pointing into state.shown.
