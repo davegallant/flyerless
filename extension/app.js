@@ -1,4 +1,4 @@
-import { byUnitPrice, deals, search } from "./lib/catalog.js";
+import { byUnitPrice, deals, isBestMatch, search } from "./lib/catalog.js";
 import { groupList, listId, listText, toggle } from "./lib/list.js";
 import { formatPostal, postalProblem, province } from "./lib/geo.js";
 import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
@@ -130,27 +130,45 @@ function render() {
   const ended = state.rows.length - live.length;
   const visible = live.filter((r) => !state.hidden.has(r.store));
   const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
-  const { rows, heading } = sorted(matched);
+  // a search shows what is the thing first ("Bananas"), then what only mentions it ("Banana Bread")
+  const best = state.mode === "search" ? matched.filter((r) => isBestMatch(r, state.q)) : matched;
+  const rest = state.mode === "search" ? matched.filter((r) => !isBestMatch(r, state.q)) : [];
+  const top = sorted(best), more = sorted(rest);
   $("status").textContent = (state.mode === "deals"
-    ? `Top deals this week · ${rows.length} items`
-    : `${rows.length} match${rows.length === 1 ? "" : "es"} for “${state.q}”`) +
+    ? `Top deals this week · ${matched.length} items`
+    : `${matched.length} match${matched.length === 1 ? "" : "es"} for “${state.q}”`) +
     (ended ? ` · ${ended.toLocaleString()} ended sale${ended === 1 ? "" : "s"} hidden` : "");
-  if (!rows.length) {
+  if (!matched.length) {
     $("results").innerHTML = `<div class="empty">${state.mode === "search" ? "Nothing in this week's flyers." : "No discounts found."}</div>`;
     return;
   }
-  state.shown = rows.slice(0, 300); // what the clip buttons' indexes refer to
-  if (!heading) { $("results").innerHTML = `<ul>${state.shown.map(item).join("")}</ul>`; return; }
+  state.shown = [...top.rows, ...more.rows].slice(0, 300); // what the clip buttons' indexes refer to
+  const nTop = Math.min(top.rows.length, 300);
+  let html = listHtml(state.shown.slice(0, nTop), top.heading, 0);
+  if (more.rows.length) {
+    const q = esc(state.q);
+    const n = more.rows.length;
+    html += nTop
+      ? `<details class="more"><summary>${n} more that mention “${q}”</summary>${listHtml(state.shown.slice(nTop), more.heading, nTop)}</details>`
+      : `<div class="hint">Nothing in this week's flyers is just “${q}”. These mention it:</div>${listHtml(state.shown.slice(nTop), more.heading, nTop)}`;
+  }
+  $("results").innerHTML = html;
+}
+
+// Rows as lists under their headings; `offset` keeps clip indexes pointing into state.shown.
+function listHtml(rows, heading, offset) {
+  if (!rows.length) return "";
+  if (!heading) return `<ul>${rows.map((r, i) => item(r, offset + i)).join("")}</ul>`;
   let html = "", label;
-  for (const [i, r] of state.shown.entries()) {
+  for (const [i, r] of rows.entries()) {
     const l = heading(r);
     if (l !== label) {
       html += `${label === undefined ? "" : "</ul>"}<div class="group">${l}</div><ul>`;
       label = l;
     }
-    html += item(r, i);
+    html += item(r, offset + i);
   }
-  $("results").innerHTML = html + "</ul>";
+  return html + "</ul>";
 }
 
 // --- grocery list ---------------------------------------------------------------------
