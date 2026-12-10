@@ -78,28 +78,89 @@ export function search(rows, term) {
     .sort(byUnitPrice);
 }
 
-// Words that make the search term an ingredient or flavour rather than the product.
-const FLAVOUR = / (flavou?r(ed|s)?|scented|style|infused|inspired)( |$)/;
+// One spelling per word for counting: singular ("bananas" -> "banana", "berries" -> "berry").
+const stem = (w) =>
+  w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y`
+  : w.length > 4 && /(oes|ches|shes|sses|xes)$/.test(w) ? w.slice(0, -2)
+  : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1)
+  : w;
 
-/** The product's head noun: grocery names end with what the thing is ("Strawberry Banana
- *  Protein Beverage"), before any comma ("Banana Bites, Dark Chocolate"), size ("650 g",
- *  "8 x 56 g") or bracket. */
-export function headWord(name) {
-  const base = fold(name.split(/[,(]/)[0])
-    .replace(/( \d[\d.]*( x \d[\d.]*)? ?(g|kg|ml|l|lb|oz|un|ea|pk|ct|pack|count|%))+$/, "")
-    .trim();
-  return base.split(" ").at(-1) ?? "";
+// Packaging and units, not the product: "Gala Apples, 4 lb bag", "Bag of Apples", "1.36 kg".
+const PACKAGING = new Set(["bag", "box", "pack", "package", "pkg", "case", "tray", "tub", "bunch", "each", "count",
+  "value", "size", "g", "kg", "ml", "l", "lb", "oz", "un", "ea", "ct", "pk", "x"]);
+
+// What follows these describes the product rather than naming it: "Cherry Tomatoes on the
+// Vine", "Orange Juice with Pulp", "Sardines in Tomato Sauce".
+const AFTER = new Set(["with", "on", "in", "for", "from"]);
+
+// A name's comma-separated parts as stemmed words, without brackets, sizes, numbers or
+// packaging, with "Bag of" / "Box of" style openings dropped and cut at AFTER words.
+const parts = (name) => name.replace(/\([^)]*\)/g, " ").split(",")
+  .map((p) => {
+    let words = fold(p).split(" ").filter((w) => w && !/\d/.test(w)).map(stem);
+    const of = words.indexOf("of");
+    if (of > 0 && of <= 2 && words.slice(0, of).every((w) => PACKAGING.has(w))) words = words.slice(of + 1);
+    const cut = words.findIndex((w, i) => i > 0 && AFTER.has(w));
+    return (cut > 0 ? words.slice(0, cut) : words).filter((w) => !PACKAGING.has(w));
+  })
+  .filter((p) => p.length);
+
+/** The product's head noun, stemmed: grocery names end with what the thing is ("Strawberry
+ *  Banana Protein Beverage"). Commas either add details after it ("Hawaiian Pizza, Casa Di
+ *  Mama") or list toppings before it ("Chicken, Bacon and Onion Pizza"), so with `stats` it's
+ *  the last product-like word of whichever part ends in the most product-like one; without,
+ *  the first part's last word. */
+export function headWord(name, stats) {
+  if (!stats) return parts(name)[0]?.at(-1) ?? "";
+  // a trailing descriptor is skipped ("Ground Beef Lean"); see headStats
+  const lasts = parts(name).map((p) => p.findLast((w) => stats.get(w) !== 0) ?? p.at(-1));
+  return lasts.reduce((a, b) => ((stats.get(b) ?? 0) > (stats.get(a) ?? 0) ? b : a), lasts[0] ?? "");
 }
 
-/** Whether the row is the thing searched for, not just something that mentions it: the
- *  last search word (or its singular) is the name's head noun, with no "flavoured". */
-export function isBestMatch(row, term) {
-  const last = fold(term).split(" ").filter(Boolean).at(-1);
-  if (!last) return false;
-  const name = ` ${fold(row.name)}`;
-  if (FLAVOUR.test(name)) return false;
-  const want = new Set(forms(last));
-  return forms(headWord(row.name)).some((f) => want.has(f));
+/** How often each word (stemmed) is a name's head noun, out of the names it appears in:
+ *  "yogurt" or "pizza" mostly are, "banana" or "strawberry" (flavours) mostly aren't. Learned
+ *  from the catalog itself, so it follows each store's naming: a first pass takes the first
+ *  comma part's head, a second picks heads with the first pass's numbers. Cached per array. */
+const statsCache = new WeakMap();
+export function headStats(rows) {
+  let stats = statsCache.get(rows);
+  if (stats) return stats;
+  const count = (prev) => {
+    const counts = new Map();
+    for (const r of rows) {
+      const head = headWord(r.name, prev);
+      for (const w of new Set(parts(r.name).flat())) {
+        const c = counts.get(w) ?? { head: 0, all: 0 };
+        c.all++;
+        if (w === head) c.head++;
+        counts.set(w, c);
+      }
+    }
+    // 3+ heads: not chance. A word seen 10+ times that rarely ends a name is a descriptor
+    // ("lean"), scored 0; rarer words are left out, as unknown ("nutcrackers").
+    return new Map([...counts].filter(([, c]) => c.head >= 3 || c.all >= 10).map(([w, c]) => [w, c.head >= 3 ? c.head / c.all : 0]));
+  };
+  stats = count(count(undefined));
+  statsCache.set(rows, stats);
+  return stats;
+}
+
+// How much more product-like another word must be to outrank the head: "Pudding Cups Banana"
+// (cup 0.36 vs banana 0.16) and "Juice Boxes Apple" (0.46 vs 0.25) aren't banana or apple,
+// but "Whole Bean Coffee" (bean 0.57 vs coffee 0.42) stays coffee. Tune with search-eval.
+const OUTRANK = 1.5;
+
+/** Whether the row is the thing searched for, not just something that mentions it: the last
+ *  search word is the name's head noun, and no other word in the name is clearly more often a
+ *  product than it ("Pudding Cups Banana" is cups: "cups" ends names far more often than
+ *  "banana" does). `stats` is `headStats(allRows)`. */
+export function isBestMatch(row, term, stats) {
+  const words = fold(term).split(" ").filter(Boolean).map(stem);
+  if (!words.length) return false;
+  const head = headWord(row.name, stats);
+  if (head !== words.at(-1)) return false;
+  const own = stats.get(head) ?? 0;
+  return parts(row.name).flat().every((w) => words.includes(w) || (stats.get(w) ?? 0) <= OUTRANK * own);
 }
 
 /** Biggest discounts off the regular price, skipping flagged rows. */
