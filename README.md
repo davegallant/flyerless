@@ -13,8 +13,11 @@ FreshCo, Sobeys, Farm Boy and Walmart. You get the ones near your postal code.
 
 ## Install
 
-Install [Flyerless from the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
-It works in Chrome and Brave, and updates itself.
+- **Chrome and Brave:** [Flyerless on the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
+- **Firefox and LibreWolf:** [Flyerless on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/flyerless/)
+  (in review; the link works once Mozilla approves it).
+
+Both update themselves.
 
 ### From source
 
@@ -136,19 +139,16 @@ The publish workflow tests and builds the package, uploads it to the Chrome Web 
 Add-ons (each only if its secrets are set), and creates a GitHub release with the changelog
 section as notes.
 
-The store secrets are set: `scripts/store-secrets.sh` walks through making them again (a new
-Mozilla API key, a Google OAuth client and refresh token) and sets them in this repo and
-rfd-enhancement-suite. It keeps a copy in `~/.config/extension-publishing.env`.
-
-Until a store's secrets are set, a tag only makes the GitHub release:
+Both stores' secrets are set (`CWS_*` for the Chrome Web Store, `AMO_JWT_*` for Firefox
+Add-ons). `scripts/store-secrets.sh` walks through making them again (a new Mozilla API key, a
+Google OAuth client and refresh token) and sets them in this repo and rfd-enhancement-suite; it
+keeps a copy in `~/.config/extension-publishing.env`. The **Check store credentials** workflow
+(run by hand) confirms both stores accept what's in GitHub, without uploading anything.
 
 - **Chrome Web Store:** [listed](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago)
   (listing text and images: [docs/store-listing.md](docs/store-listing.md), `just store-images`).
-  To upload on each tag, add the `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`,
-  `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID` (`mlfakadcgjmlkcpckbbnpijhcambkago`) secrets to the
-  GitHub repo. Until then, upload the zip from `just build` in the developer dashboard.
-- **Firefox Add-ons:** submit the zip at addons.mozilla.org's Developer Hub, and add the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets
-  (an API key from the Developer Hub).
+- **Firefox Add-ons:** [listing](https://addons.mozilla.org/en-US/firefox/addon/flyerless/),
+  0.1.0 in review. A tag submits the new version for review; the workflow doesn't wait for it.
 
 ## Limitations
 
