@@ -197,6 +197,8 @@ extension/
   builds one zip for both stores, submits to the Chrome Web Store (`CWS_*` secrets) and Firefox
   Add-ons (`AMO_JWT_*` secrets) when those secrets exist, and makes a GitHub release from the
   `CHANGELOG.md` section for that version.
+- `scripts/store-secrets.sh` regenerates and sets those secrets (an interactive wizard; run it
+  yourself, not from an agent). The Google OAuth client lives in its own Cloud project.
 - The manifest lists `background.scripts` (Firefox) beside `service_worker` (Chrome), a gecko id
   of `flyerless@davegallant.ca`, and `locationInfo` as collected data: the postal area goes to
   Flipp, and the nearest store's number (worked out locally) to every other chain. Keep
