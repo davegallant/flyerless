@@ -66,6 +66,8 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 
 - No postal code, no fetch: `update()` logs a message and returns, `refreshStale()` does nothing,
   and the app opens settings with a prompt instead of starting an update.
+- First run: when nothing has been fetched yet, saving the first postal code (or granting site
+  access in Firefox, if that comes last) starts an update. After that, changes wait for Update.
 - Metro-platform stores carry `provinces` (Metro ON/QC, Food Basics ON, Super C QC), since their
   flyer is picked by cookie, not distance. `province()` in `lib/geo.js` maps the postal code's
   first letter; stores outside it are skipped with a log line.

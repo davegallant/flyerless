@@ -10,6 +10,7 @@ First store release.
 - Stores are picked by postal code: the nearest store for each chain, and Metro, Food Basics and
   Super C only in the provinces they serve.
 - The postal code is checked when entered and shows a ✓ once saved. Nothing is fetched without one.
+  The first one entered starts fetching the flyers.
 - Flyers refresh on Thursday mornings, when stores switch to the new week.
 - Grocery list with totals by store, ticking off and copy as text.
 - Every request to a store waits a small random time first.

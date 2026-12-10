@@ -336,6 +336,7 @@ $("postal").addEventListener("change", async (e) => {
   if (problem) return showPostal("", problem);
   await chrome.storage.local.set({ settings: { ...settings, postalCode: postal } });
   showPostal("saved");
+  if (!settings?.postalCode) firstFetch();
 });
 // every flyer depends on where you are: without a postal code, ask for one instead
 function askForPostal() {
@@ -352,8 +353,15 @@ async function checkAccess() {
   return ok;
 }
 $("grantAccess").addEventListener("click", async () => {
-  if (await chrome.permissions.request(SITES)) checkAccess();
+  if (await chrome.permissions.request(SITES)) { checkAccess(); firstFetch(); }
 });
+// First run: once there's a postal code and site access, fetch the flyers without waiting for
+// Update. Only while nothing has been fetched; after that, changes wait for Update.
+async function firstFetch() {
+  const settings = await getLocal("settings");
+  if (state.rows.length || !settings?.postalCode || !(await chrome.permissions.contains(SITES))) return;
+  chrome.runtime.sendMessage({ type: "update" });
+}
 chrome.permissions.onAdded.addListener(checkAccess);
 chrome.permissions.onRemoved.addListener(checkAccess);
 $("update").addEventListener("click", async () => {
