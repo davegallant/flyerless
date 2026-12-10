@@ -88,7 +88,9 @@ test("a flyer far smaller than last week's looks unpublished, only early in the 
   assert.equal(flyerNotOut(1, history, week, early), true);
   assert.equal(flyerNotOut(499, history, week, early), true);
   assert.equal(flyerNotOut(500, history, week, early), false); // half of last week's: fine
-  assert.equal(flyerNotOut(0, {}, week, early), false); // nothing to compare with
+  assert.equal(flyerNotOut(0, {}, week, early), true); // empty: not out, even with no history
+  assert.equal(flyerNotOut(1, {}, week, early), false); // nothing to compare with
+  assert.equal(flyerNotOut(0, {}, week, new Date(2026, 11, 12, 7)), false); // later: an empty flyer fails
   const small = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`item ${i}`, { w: week - 7, p: [1] }]));
   assert.equal(flyerNotOut(1, small, week, early), false); // too small a flyer to judge
   assert.equal(flyerNotOut(1, history, week, new Date(2026, 11, 12, 7)), false); // two days on: take what comes
