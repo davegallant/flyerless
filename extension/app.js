@@ -33,6 +33,8 @@ const STORE_MARKS = {
   "Superstore": ["SS", "#194B9F", "#fff"],
   "Loblaws": ["LB", "#F78E1E", "#000"],
   "Zehrs": ["Z", "#EE3124", "#fff"],
+  "Atlantic Superstore": ["AS", "#194B9F", "#fff"],
+  "Dominion": ["D", "#E31837", "#fff"],
   "Farm Boy": ["FB", "#940A22", "#fff"],
   "Walmart": ["W", "#0071DC", "#FFC220"],
 };

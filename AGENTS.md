@@ -12,7 +12,7 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   a 0.5 s pause between batches. Benchmark (2026-12-09): Metro (1,469 items) and Food Basics
   (1,348) took 17 s together. Requests send the browser's cookies, so the picked store's flyer is
   returned.
-- **Sobeys, FreshCo, No Frills, Superstore, Loblaws, Zehrs:** these sites block scripted requests
+- **Sobeys, FreshCo, No Frills, Superstore, Loblaws, Zehrs, Atlantic Superstore, Dominion:** these sites block scripted requests
   to their pages (Akamai bot protection). The services their pages call (Sobeys' and FreshCo's
   Algolia product index; PC Express' API for the Loblaw banners) only answer the sites' own pages.
   The extension makes the same calls from a page on each site: its `robots.txt`, loaded in a
@@ -69,7 +69,8 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 - First run: when nothing has been fetched yet, saving the first postal code (or granting site
   access in Firefox, if that comes last) starts an update. After that, changes wait for Update.
 - Metro-platform stores carry `provinces` (Metro ON/QC, Food Basics ON, Super C QC), since their
-  flyer is picked by cookie, not distance. `province()` in `lib/geo.js` maps the postal code's
+  flyer is picked by cookie, not distance. Atlantic Superstore (PC Express banner `rass`, NS/NB/PE)
+  and Dominion (`dominion`, NL) carry them too, so other provinces skip them without a request. `province()` in `lib/geo.js` maps the postal code's
   first letter; stores outside it are skipped with a log line.
 
 - The user's postal code stays in the browser. Its first three characters (FSA) are looked up in
@@ -87,6 +88,13 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   a closed browser or a failed fetch.
 - Every morning, a store with a sale that ended since its last fetch is fetched again, because some
   sales end mid-week.
+- A store's API can answer with a near-empty flyer for hours after the switch (PC Express on
+  2026-12-10: No Frills 1 item, Loblaws 4, Superstore 855, where the week before had ~1,400,
+  ~1,900 and ~2,200). In the
+  first two days of the week, a flyer under half of last week's item count (from the price
+  history; 50+ items last week) isn't saved: the earlier data stays, the log says the new flyer
+  isn't out yet, and a `retry` alarm tries again in an hour. A near-empty flyer already saved
+  this week counts as stale too. `flyerNotOut()` in `lib/catalog.js`.
 
 - A store's API can answer with a near-empty flyer for hours after the switch (PC Express on
   2026-12-10: No Frills 1 item, Loblaws 4, Superstore 855, where the week before had ~1,400,

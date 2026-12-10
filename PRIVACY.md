@@ -30,7 +30,8 @@ that carries Walmart's flyer) for this week's flyer items. Those requests carry:
 
 - **Flipp:** the first three characters of your postal code (the postal area), to find the
   Walmart flyer for your area. Your full postal code is never sent anywhere.
-- **Sobeys, FreshCo, No Frills, Real Canadian Superstore, Loblaws, Zehrs and Farm Boy:** the
+- **Sobeys, FreshCo, No Frills, Real Canadian Superstore, Loblaws, Zehrs, Atlantic Superstore,
+  Dominion and Farm Boy:** the
   store nearest you, which Flyerless works out in your browser from the stores' public store
   lists. To find it, Flyerless may read the store pages named after your town. Sobeys' and
   FreshCo's product search runs on Algolia, a search service, which also receives that store.
