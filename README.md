@@ -13,7 +13,12 @@ FreshCo, Sobeys, Farm Boy and Walmart. You get the ones near your postal code.
 
 ## Install
 
-It isn't in the browser stores yet, so you load it from a copy of this repository:
+Install [Flyerless from the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
+It works in Chrome and Brave, and updates itself.
+
+### From source
+
+To run the latest code, load it from a copy of this repository:
 
 1. Clone the repository: `git clone https://github.com/davegallant/flyerless`.
 2. Open `brave://extensions` (in Chrome, `chrome://extensions`).
@@ -125,14 +130,13 @@ The publish workflow tests and builds the package, uploads it to the Chrome Web 
 Add-ons (each only if its secrets are set), and creates a GitHub release with the changelog
 section as notes.
 
-Neither store listing exists yet. Until they do, a tag only makes the GitHub release. Each store's
-first upload is by hand:
+Until a store's secrets are set, a tag only makes the GitHub release:
 
-- **Chrome Web Store:** register as a developer (one-time US$5 fee), upload the zip from `just
-  build` in the developer dashboard, and fill in the listing and privacy details from
-  [docs/store-listing.md](docs/store-listing.md) (images: `just store-images`). Then add the
-  `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`, `CWS_PUBLISHER_ID` and
-  `CWS_EXTENSION_ID` secrets to the GitHub repo.
+- **Chrome Web Store:** [listed](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago)
+  (listing text and images: [docs/store-listing.md](docs/store-listing.md), `just store-images`).
+  To upload on each tag, add the `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`,
+  `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID` (`mlfakadcgjmlkcpckbbnpijhcambkago`) secrets to the
+  GitHub repo. Until then, upload the zip from `just build` in the developer dashboard.
 - **Firefox Add-ons:** wait until it runs in Firefox (see Limitations). Then submit the zip at
   addons.mozilla.org's Developer Hub, and add the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets
   (an API key from the Developer Hub).
