@@ -50,6 +50,9 @@ export const province = (postal) => PROVINCES[normalizePostal(postal).charAt(0)]
 export const placeWords = (place) =>
   [...new Set(place.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").split(/\s+/).filter((w) => w.length >= 4))];
 
+// A chain with no store this close to the postal code is skipped.
+export const MAX_STORE_KM = 25;
+
 /** Great-circle distance in km. @param {[number, number]} a @param {[number, number]} b */
 export function distanceKm([lat1, lng1], [lat2, lng2]) {
   const rad = Math.PI / 180;

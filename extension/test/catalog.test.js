@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildRows, deals, flyerNotOut, lastWeekCount, pruneHistory, search } from "../lib/catalog.js";
+import { buildRows, deals, flyerNotOut, flyerWeek, lastWeekCount, pricedCount, pruneHistory, search } from "../lib/catalog.js";
 import { lastPage, pageUrl, parsePage, unescapeHtml } from "../lib/metro.js";
 
 const SAMPLE = readFileSync(new URL("./metro-sample.html", import.meta.url), "utf8");
@@ -85,13 +85,30 @@ test("a flyer far smaller than last week's looks unpublished, only early in the 
   history["kept"] = { w: week, p: [1] }; // already priced this week: not last week's count
   assert.equal(lastWeekCount(history, week), 1000);
   const early = new Date(2026, 11, 10, 9); // Thursday 9 a.m., 3 hours after the switch
-  assert.equal(flyerNotOut(1, history, week, early), true);
-  assert.equal(flyerNotOut(499, history, week, early), true);
-  assert.equal(flyerNotOut(500, history, week, early), false); // half of last week's: fine
-  assert.equal(flyerNotOut(0, {}, week, early), true); // empty: not out, even with no history
-  assert.equal(flyerNotOut(1, {}, week, early), false); // nothing to compare with
-  assert.equal(flyerNotOut(0, {}, week, new Date(2026, 11, 12, 7)), false); // later: an empty flyer fails
+  assert.equal(flyerNotOut(1, history, week, { now: early }), true);
+  assert.equal(flyerNotOut(499, history, week, { now: early }), true);
+  assert.equal(flyerNotOut(500, history, week, { now: early }), false); // half of last week's: fine
+  assert.equal(flyerNotOut(0, {}, week, { now: early }), true); // empty: not out, even with no history
+  assert.equal(flyerNotOut(1, {}, week, { now: early }), false); // nothing to compare with
+  assert.equal(flyerNotOut(0, {}, week, { now: new Date(2026, 11, 12, 7) }), false); // later: an empty flyer fails
   const small = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`item ${i}`, { w: week - 7, p: [1] }]));
-  assert.equal(flyerNotOut(1, small, week, early), false); // too small a flyer to judge
-  assert.equal(flyerNotOut(1, history, week, new Date(2026, 11, 12, 7)), false); // two days on: take what comes
+  assert.equal(flyerNotOut(1, small, week, { now: early }), false); // too small a flyer to judge
+  assert.equal(flyerNotOut(1, history, week, { now: new Date(2026, 11, 12, 7) }), false); // two days on: take what comes
+});
+
+test("only priced items are compared with last week's priced items", () => {
+  const week = 20797;
+  const history = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`item ${i}`, { w: week - 7, p: [1] }]));
+  const early = new Date(2026, 11, 10, 9);
+  // 300 items, but only 20 with a size: the priced part is what shrank
+  assert.equal(flyerNotOut(300, history, week, { now: early, priced: 20 }), true);
+  const items = [{ name: "A", price: 2, size: "500 g" }, { name: "A", price: 2, size: "500 g" }, { name: "B", price: 1, size: null }];
+  assert.equal(pricedCount(items), 1);
+});
+
+test("flyer week ids are a week apart across DST changes, in any time zone", () => {
+  // Thursdays 6 a.m. around the November and March changes
+  for (const [a, b] of [[new Date(2026, 9, 29, 6), new Date(2026, 10, 5, 6)], [new Date(2027, 2, 11, 6), new Date(2027, 2, 18, 6)]]) {
+    assert.equal(flyerWeek(b) - flyerWeek(a), 7);
+  }
 });

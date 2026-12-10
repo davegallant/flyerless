@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatSize, parseSobeysHits, pickSize } from "../lib/sobeys.js";
+import { fetchSobeysFlyer, formatSize, parseSobeysHits, pickSize } from "../lib/sobeys.js";
 import { localDay } from "../lib/schedule.js";
 
 // Algolia hits in the shape the Sobeys/FreshCo index returns, trimmed to the fields used.
@@ -81,4 +81,15 @@ test("the size on the product name wins over per-item size fields", () => {
   assert.equal(pickSize("Chicken Thighs Boneless", "1 ea"), "1 ea");
   assert.equal(pickSize("Saputo Mozzarella 1 kg", null), "1 kg");
   assert.equal(pickSize("Fuze Iced Tea Lemon 1.75 L", "1750 mL"), "1.75 L");
+});
+
+test("a Sobeys chain with no store within 25 km is skipped, not read from far away", async () => {
+  const pages = {
+    "/sitemap/stores/sitemap.xml": "<loc>https://www.freshco.com/stores/freshco-ottawa</loc>",
+    "/stores/freshco-ottawa": '<title>Visit FreshCo Ottawa Store</title> set_preferred_store_number=1234 "latitude":"45.42","longitude":"-75.69"',
+  };
+  const fetch = async (url) => ({ ok: true, status: 200, text: async () => pages[url] ?? "", json: async () => ({}) });
+  // Montreal is about 166 km from Ottawa
+  const got = await fetchSobeysFlyer("key", [45.5, -73.57], ["montreal"], null, fetch);
+  assert.deepEqual(got, { store: null, nearestKm: 166 });
 });

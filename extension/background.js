@@ -1,16 +1,16 @@
 // Service worker: fetches each store's flyer on a schedule and keeps it in
 // chrome.storage.local.
 
-import { buildRows, flyerNotOut, flyerWeek, lastWeekCount, pruneHistory } from "./lib/catalog.js";
+import { buildRows, flyerJustSwitched, flyerNotOut, flyerWeek, lastWeekCount, pricedCount, pruneHistory } from "./lib/catalog.js";
 import { SITES, lastPage, pageUrl, parsePage } from "./lib/metro.js";
-import { distanceKm, locate, placeWords, province } from "./lib/geo.js";
-import { FARMBOY_DELAY_MS, parseFarmBoyPage, parseStoreMenu, specialsEnd, specialsUrl, storeMenuUrl } from "./lib/farmboy.js";
+import { MAX_STORE_KM, distanceKm, locate, placeWords, province } from "./lib/geo.js";
+import { FARMBOY_DELAY_MS, FARMBOY_ORIGIN, parseFarmBoyPage, parseStoreMenu, specialsEnd, specialsUrl, storeMenuUrl } from "./lib/farmboy.js";
 import { flyerWeekEnd, hasEnded, isStale, lastFlyerStart, localDay, nextFlyerStart } from "./lib/schedule.js";
-import { MAX_STORE_KM, PCX_BANNERS, parsePcxTiles } from "./lib/pcexpress.js";
+import { PCX_BANNERS, parsePcxTiles } from "./lib/pcexpress.js";
 import { SOBEYS_SITES, parseSobeysHits } from "./lib/sobeys.js";
-import { getLocal, getLocals, getSession, getSettings } from "./lib/storage.js";
+import { getLocal, getLocals, getSession, getSettings, packaged } from "./lib/storage.js";
 import { migration } from "./lib/sync.js";
-import { FLIPP_AT_ONCE, FLIPP_DELAY_MS, flyerItemIds, flyerUrl, flyersUrl, itemUrl, parseFlippItem, pickFlyer, uniqueItems } from "./lib/flipp.js";
+import { FLIPP_API, FLIPP_AT_ONCE, FLIPP_DELAY_MS, flyerItemIds, flyerUrl, flyersUrl, itemUrl, parseFlippItem, pickFlyer, uniqueItems } from "./lib/flipp.js";
 import { pause, politeFetch } from "./lib/polite.js";
 import { runJob } from "./frames.js";
 
@@ -41,21 +41,24 @@ const statusLock = lock();
 const historyLock = lock();
 const choiceLock = lock();
 
-/** A change to the status; `log` adds a line, `finished` marks a store done. */
-/** @param {Omit<Status, "log"> & { log?: string, finished?: string }} patch */
+/**
+ * A change to the status: `log` adds a line, `store` and `message` set what that store is doing
+ * now, `finished` marks a store done.
+ * @param {Omit<Status, "log"> & { log?: string, store?: string, message?: string, finished?: string }} patch
+ */
 function setStatus(patch) {
+  const { log, store, message, finished, ...rest } = patch;
   return statusLock(async () => {
     const status = (await getSession("status")) ?? {};
-    /** @type {Status & { finished?: string }} */
-    const next = { ...status, ...patch, log: status.log, at: Date.now() };
-    if (patch.log) next.log = [...(status.log ?? []), patch.log].slice(-30);
+    /** @type {Status} */
+    const next = { ...status, ...rest };
+    if (log) next.log = [...(status.log ?? []), log].slice(-30);
     // stores run a few at once: keep each one's latest message until it finishes
-    if (patch.store && patch.message) next.active = { ...status.active, [patch.store]: patch.message };
-    if (patch.finished) {
-      next.active = { ...status.active };
-      delete next.active[patch.finished];
+    if (store && message) next.active = { ...next.active, [store]: message };
+    if (finished) {
+      next.active = { ...next.active };
+      delete next.active[finished];
       next.done = (status.done ?? 0) + 1;
-      delete next.finished;
     }
     await chrome.storage.session.set({ status: next });
   });
@@ -84,7 +87,7 @@ function saveRows(store, source, items) {
     const history = (await getLocal(key)) ?? {};
     const week = flyerWeek(lastFlyerStart());
     // a near-empty flyer early in the week: keep what's saved and try again later
-    if (flyerNotOut(items.length, history, week)) {
+    if (flyerNotOut(items.length, history, week, { priced: pricedCount(items) })) {
       const last = lastWeekCount(history, week);
       throw Object.assign(new Error(`${items.length} items${last ? ` (last week had ${last})` : ""}: the new flyer isn't out yet; ${last ? "kept the earlier one, " : ""}trying again in ${RETRY_MINUTES} minutes`), { skip: true, retry: true });
     }
@@ -94,6 +97,8 @@ function saveRows(store, source, items) {
       [key]: pruneHistory(history, week),
       [`rows:${store.id}`]: { store: store.name, source, ingestedAt: new Date().toISOString(), format: ROWS_FORMAT, rows },
     });
+    // the app reloads on this small key, rather than watching the large rows and history
+    await chrome.storage.session.set({ rowsSaved: Date.now() });
     return rows;
   });
 }
@@ -136,13 +141,9 @@ async function fetchMetroSite(store) {
 /** An error that skips a store rather than failing it (no postal code, no store nearby). */
 const skipped = (message) => Object.assign(new Error(message), { skip: true });
 
-/** postal area -> [lat, lng, place] */
-/** @type {Record<string, [number, number, string]> | null} */
-let fsaTable = null;
 async function areaFor(postal) {
   if (!postal) throw skipped("needs a postal code (settings, the gear at the top), skipped");
-  const table = (fsaTable ??= await (await fetch(chrome.runtime.getURL("data/fsa.json"))).json());
-  const area = locate(postal, /** @type {NonNullable<typeof fsaTable>} */ (table));
+  const area = locate(postal, await packaged("data/fsa.json"));
   if (!area) throw new Error(`unknown postal code ${postal}`);
   return area;
 }
@@ -171,14 +172,17 @@ function ensureOffscreen() {
   return offscreenReady;
 }
 
-// `job` is "pcexpress" or "sobeys" (the fetcher offscreen.js runs), given `args`.
-async function runHidden(origin, job, args) {
-  // The sites' robots.txt says not to be framed (X-Frame-Options); drop that header for this
-  // extension's own frame only (no tab), so the page loads in the offscreen document.
-  await chrome.declarativeNetRequest.updateSessionRules({
-    removeRuleIds: [1],
+// The sites' robots.txt says not to be framed (X-Frame-Options); drop that header for this
+// extension's own frame only (no tab), so the page loads in the offscreen document. Set once
+// per update, and removed when it ends.
+const FRAME_RULE = 1;
+/** @type {Promise<void> | null} */
+let frameRuleReady = null;
+function ensureFrameRule() {
+  frameRuleReady ??= chrome.declarativeNetRequest.updateSessionRules({
+    removeRuleIds: [FRAME_RULE],
     addRules: [{
-      id: 1,
+      id: FRAME_RULE,
       action: {
         type: "modifyHeaders",
         responseHeaders: [
@@ -186,9 +190,19 @@ async function runHidden(origin, job, args) {
           { header: "content-security-policy", operation: "remove" },
         ],
       },
-      condition: { urlFilter: "/robots.txt", requestDomains: HIDDEN_FRAME_HOSTS, resourceTypes: ["sub_frame"], tabIds: [chrome.tabs.TAB_ID_NONE] },
+      // `|` anchors the end: robots.txt itself, not a URL that merely contains it
+      condition: { urlFilter: "/robots.txt|", requestDomains: HIDDEN_FRAME_HOSTS, resourceTypes: ["sub_frame"], tabIds: [chrome.tabs.TAB_ID_NONE] },
     }],
+  }).catch((e) => {
+    frameRuleReady = null;
+    throw e;
   });
+  return frameRuleReady;
+}
+
+// `job` is "pcexpress" or "sobeys" (the fetcher offscreen.js runs), given `args`.
+async function runHidden(origin, job, args) {
+  await ensureFrameRule();
   if (!hasOffscreen) return runJob({ origin, job, args });
   await ensureOffscreen();
   const res = await chrome.runtime.sendMessage({ target: "offscreen", origin, job, args });
@@ -197,24 +211,42 @@ async function runHidden(origin, job, args) {
   return res.result;
 }
 
+// A chain with no store near an area is checked again after this long (a store may open).
+const NONE_NEARBY_DAYS = 30;
+
+/** The error for a chain with no store within MAX_STORE_KM. @param {number | null | undefined} nearestKm */
+const noneNearby = (nearestKm) => skipped(`none within ${MAX_STORE_KM} km${nearestKm != null ? ` (nearest is ${nearestKm} km away)` : ""}, skipped`);
+
+/**
+ * The store chosen earlier for this postal area: `{ store }`, `{ store: null }` when the chain
+ * had none nearby (so finding that out, which can take a hundred requests, isn't repeated), or
+ * null when it needs finding.
+ * @param {Record<string, import("./lib/storage.js").StoreChoice>} storeChoice @param {string} id @param {string} fsa
+ */
+function choiceFor(storeChoice, id, fsa) {
+  const c = storeChoice[id];
+  if (c?.fsa !== fsa) return null;
+  if (!c.store && Date.now() - (c.checkedAt ?? 0) > NONE_NEARBY_DAYS * 864e5) return null;
+  return c;
+}
+
 // The store found for each site is kept until the postal code moves to another area.
 async function fetchApiStore(store, postal) {
   const area = await areaFor(postal);
-  const storeChoice = (await getLocal("storeChoice")) ?? {};
-  const known = storeChoice[store.id]?.fsa === area.fsa ? storeChoice[store.id].store : null;
+  const choice = choiceFor((await getLocal("storeChoice")) ?? {}, store.id, area.fsa);
+  if (choice && !choice.store) throw noneNearby(choice.nearestKm);
+  const known = choice?.store ?? null;
   await setStatus({ store: store.name, message: known ? `reading ${known.name}` : `finding the store nearest ${postal}` });
-  let shop, items;
-  if (store.kind === "sobeys") {
-    const site = SOBEYS_SITES[store.site];
-    const { store: found, hits } = await runHidden(site.origin, "sobeys", [site.algoliaKey, area.point, placeWords(area.place.split(" (")[0]), known]);
-    shop = found;
-    items = parseSobeysHits(hits, undefined, site.origin);
-  } else {
-    const { store: found, tiles, nearestKm } = await runHidden(PCX_BANNERS[store.banner].origin, "pcexpress", [store.banner, area.point, known]);
-    if (!found) throw skipped(`none within ${MAX_STORE_KM} km${nearestKm != null ? ` (nearest is ${nearestKm} km away)` : ""}, skipped`);
-    shop = found;
-    items = parsePcxTiles(tiles, PCX_BANNERS[store.banner].origin);
+  const { origin } = store.kind === "sobeys" ? SOBEYS_SITES[store.site] : PCX_BANNERS[store.banner];
+  const got = store.kind === "sobeys"
+    ? await runHidden(origin, "sobeys", [SOBEYS_SITES[store.site].algoliaKey, area.point, placeWords(area.place.split(" (")[0]), known])
+    : await runHidden(origin, "pcexpress", [store.banner, area.point, known]);
+  if (!got.store) {
+    await saveStoreChoice(store.id, { fsa: area.fsa, store: null, nearestKm: got.nearestKm, checkedAt: Date.now() });
+    throw noneNearby(got.nearestKm);
   }
+  const shop = got.store;
+  const items = store.kind === "sobeys" ? parseSobeysHits(got.hits, undefined, origin) : parsePcxTiles(got.tiles, origin);
   if (!known) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.name})` };
 }
@@ -223,9 +255,9 @@ async function fetchApiStore(store, postal) {
 // scripts/farmboy-stores.mjs) holds each store's postal area, located like yours.
 async function fetchFarmBoy(store, postal) {
   const area = await areaFor(postal);
-  const storeChoice = (await getLocal("storeChoice")) ?? {};
-  let shop = storeChoice[store.id]?.fsa === area.fsa ? storeChoice[store.id].store : null;
-  const fsa = /** @type {NonNullable<typeof fsaTable>} */ (fsaTable); // areaFor loaded it
+  const choice = choiceFor((await getLocal("storeChoice")) ?? {}, store.id, area.fsa);
+  if (choice && !choice.store) throw noneNearby(choice.nearestKm);
+  let shop = choice?.store ?? null;
   const getText = async (url) => {
     const res = await politeFetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status} from Farm Boy`);
@@ -235,13 +267,17 @@ async function fetchFarmBoy(store, postal) {
     await setStatus({ store: store.name, message: `finding the store nearest ${postal}` });
     // the menu and the store pages name a few stores differently ("Kanata (Terry Fox Drive)")
     const key = (n) => n.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z]/g, "");
-    const table = Object.fromEntries(Object.entries(await (await fetch(chrome.runtime.getURL("data/farmboy-stores.json"))).json())
-      .map(([name, fsa]) => [key(name), fsa]));
+    const fsa = await packaged("data/fsa.json");
+    const table = Object.fromEntries(Object.entries(await packaged("data/farmboy-stores.json")).map(([name, area]) => [key(name), area]));
     const near = parseStoreMenu(await getText(storeMenuUrl()))
       .filter((s) => fsa[table[key(s.name)]])
       .map((s) => ({ ...s, km: distanceKm(area.point, /** @type {[number, number]} */ (fsa[table[key(s.name)]].slice(0, 2))) }))
       .sort((a, b) => a.km - b.km);
-    if (!near.length || near[0].km > MAX_STORE_KM) throw skipped(`none within ${MAX_STORE_KM} km${near.length ? ` (nearest is ${Math.round(near[0].km)} km away)` : ""}, skipped`);
+    if (!near.length || near[0].km > MAX_STORE_KM) {
+      const nearestKm = near.length ? Math.round(near[0].km) : null;
+      await saveStoreChoice(store.id, { fsa: area.fsa, store: null, nearestKm, checkedAt: Date.now() });
+      throw noneNearby(nearestKm);
+    }
     shop = { id: near[0].name, name: `Farm Boy ${near[0].name}`, region: near[0].region };
     await pause(FARMBOY_DELAY_MS);
   }
@@ -250,7 +286,7 @@ async function fetchFarmBoy(store, postal) {
   const html = await getText(url);
   const endsAt = specialsEnd(html);
   const items = parseFarmBoyPage(html).map((i) => ({ ...i, url, endsAt }));
-  if (storeChoice[store.id]?.store !== shop) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
+  if (choice?.store !== shop) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.id})` };
 }
 
@@ -298,29 +334,50 @@ async function fetchFlipp(store, postal) {
 let running = false;
 const STORES_AT_ONCE = 3;
 
+/** The site a store's flyer is read from: what it needs host access to. @param {Store} store */
+function storeOrigin(store) {
+  if (store.kind === "metro") return SITES[store.site ?? ""];
+  if (store.kind === "pcexpress") return PCX_BANNERS[store.banner ?? ""].origin;
+  if (store.kind === "sobeys") return SOBEYS_SITES[store.site ?? ""].origin;
+  if (store.kind === "farmboy") return FARMBOY_ORIGIN;
+  return new URL(FLIPP_API).origin;
+}
+
+// Claimed before anything is awaited, so two calls at once (the browser starting, an alarm and
+// a click) can't both start an update.
 async function update(storeIds) {
   if (running) return;
+  running = true;
+  try {
+    await updateStores(storeIds);
+  } finally {
+    running = false;
+  }
+}
+
+async function updateStores(storeIds) {
   const settings = await getSettings();
   // every store's flyer depends on where you are, so nothing is fetched without a postal code
   if (!settings.postalCode) {
     await setStatus({ log: "no postal code: enter one in settings (the gear at the top), then update" });
     return;
   }
-  // Firefox treats host permissions as optional; the app asks for them (see app.js)
-  if (!(await chrome.permissions.contains({ origins: chrome.runtime.getManifest().host_permissions }))) {
-    await setStatus({ log: "no access to the store sites: press Allow access at the top, then update" });
-    return;
-  }
-  running = true;
-  // Chrome stops an idle service worker after 30 s, and waiting on the offscreen document
-  // doesn't count as activity, so touch an extension API now and then while an update runs.
-  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
   const here = province(settings.postalCode);
   const chosen = settings.stores.filter((s) => (storeIds ? storeIds.includes(s.id) : s.enabled));
   const elsewhere = chosen.filter((s) => s.provinces && !s.provinces.includes(here ?? ""));
-  const stores = chosen.filter((s) => !elsewhere.includes(s));
   for (const s of elsewhere) await setStatus({ log: `${s.name}: no stores in ${here ?? "your province"}, skipped` });
-  await setStatus({ running: true, message: "starting", active: {}, done: 0, total: stores.length, log: `update started: ${stores.map((s) => s.name).join(", ")}` });
+  // Firefox treats host permissions as optional, and an update that adds a site may not have
+  // it yet: skip just the stores without access (the app asks for it; see app.js)
+  const nearby = chosen.filter((s) => !elsewhere.includes(s));
+  const access = await Promise.all(nearby.map((s) => chrome.permissions.contains({ origins: [`${storeOrigin(s)}/*`] })));
+  const stores = nearby.filter((_, i) => access[i]);
+  const blocked = nearby.filter((_, i) => !access[i]);
+  if (blocked.length) await setStatus({ log: `no access to ${blocked.map((s) => s.name).join(", ")}: press Allow access at the top, then update` });
+  if (!stores.length) return;
+  // Chrome stops an idle service worker after 30 s, and waiting on the offscreen document
+  // doesn't count as activity, so touch an extension API now and then while an update runs.
+  const keepAlive = setInterval(() => chrome.runtime.getPlatformInfo(), 20000);
+  await setStatus({ running: true, active: {}, done: 0, total: stores.length, log: `update started: ${stores.map((s) => s.name).join(", ")}` });
   let retry = false;
   const one = async (store) => {
     await setStatus({ store: store.name, message: "starting" });
@@ -344,17 +401,21 @@ async function update(storeIds) {
     await Promise.all(workers);
   } finally {
     clearInterval(keepAlive);
-    running = false;
     if (retry) chrome.alarms.create("retry", { delayInMinutes: RETRY_MINUTES });
+    // closed before the next update can start, so it never finds a document that's going away
     offscreenReady = null;
-    if (hasOffscreen) chrome.offscreen.closeDocument().catch(() => {});
-    await setStatus({ running: false, store: null, active: {}, message: "done", lastRun: new Date().toISOString() });
+    if (hasOffscreen) await chrome.offscreen.closeDocument().catch(() => {});
+    if (frameRuleReady) {
+      frameRuleReady = null;
+      await chrome.declarativeNetRequest.updateSessionRules({ removeRuleIds: [FRAME_RULE] }).catch(() => {});
+    }
+    await setStatus({ running: false, active: {} });
   }
 }
 
 // A fresh worker has no update in progress; clear a "running" status left by one that was stopped.
 getSession("status").then((status) => {
-  if (status?.running) setStatus({ running: false, store: null, message: "done", log: "update interrupted; press Update flyers again" });
+  if (status?.running) setStatus({ running: false, active: {}, log: "update interrupted; press Update flyers again" });
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
@@ -363,13 +424,9 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL("app.html") }));
 
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+chrome.runtime.onInstalled.addListener(({ reason }) => {
   // a new install opens the app, which asks for the postal code (and, in Firefox, site access)
   if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("app.html") });
-  chrome.alarms.clear("weekly"); // the old every-7-days timer
-  chrome.storage.local.remove("history"); // the old all-stores history, replaced by history:<store>
-  // page text saved by the old "Capture this flyer", which had no parser
-  chrome.storage.local.remove((await chrome.storage.local.getKeys()).filter((k) => k.startsWith("capture:")));
   scheduleRefresh();
 });
 
@@ -408,14 +465,18 @@ async function refreshStale() {
   if (!settings.postalCode) return; // the app asks for one
   const here = province(settings.postalCode) ?? "";
   const auto = settings.stores.filter((s) => s.enabled && (!s.provinces || s.provinces.includes(here)));
-  const saved = await getLocals(auto.flatMap((s) => /** @type {const} */ ([`rows:${s.id}`, `history:${s.id}`])));
+  // price histories are large and only matter in the first days of the flyer week
+  const early = flyerJustSwitched();
+  /** @type {(`rows:${string}` | `history:${string}`)[]} */
+  const keys = auto.flatMap((s) => /** @type {const} */ ([`rows:${s.id}`, `history:${s.id}`]).slice(0, early ? 2 : 1));
+  const saved = await getLocals(keys);
   const today = localDay();
   const week = flyerWeek(lastFlyerStart());
   const stale = auto.filter((s) => {
     const got = saved[`rows:${s.id}`];
     if (got?.format !== ROWS_FORMAT || isStale(got?.ingestedAt)) return true;
     // this week's fetch came back near-empty (saved before that was checked, or a store moved)
-    if (flyerNotOut(got.rows.length, saved[`history:${s.id}`] ?? {}, week)) return true;
+    if (early && flyerNotOut(got.rows.length, saved[`history:${s.id}`] ?? {}, week, { priced: pricedCount(got.rows) })) return true;
     // a sale ended since the last fetch (some end mid-week): fetch again, once a day at most
     return localDay(new Date(got.ingestedAt)) < today && got.rows.some((r) => hasEnded(r.endsAt, today));
   });
@@ -431,12 +492,17 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 // Once per browser session (storage.session empties when the browser closes): onStartup
 // wakes the worker when the browser starts, and the call below covers a start it misses.
-async function checkOncePerSession() {
-  const staleChecked = await getSession("staleChecked");
-  if (staleChecked) return;
-  await chrome.storage.session.set({ staleChecked: true });
-  if (!(await chrome.alarms.get("flyers")) || !(await chrome.alarms.get("daily"))) scheduleRefresh();
-  await refreshStale();
+// The top-level call and onStartup both run when the browser starts; they share one check.
+/** @type {Promise<void> | null} */
+let sessionCheck = null;
+function checkOncePerSession() {
+  sessionCheck ??= (async () => {
+    if (await getSession("staleChecked")) return;
+    await chrome.storage.session.set({ staleChecked: true });
+    if (!(await chrome.alarms.get("flyers")) || !(await chrome.alarms.get("daily"))) scheduleRefresh();
+    await refreshStale();
+  })();
+  return sessionCheck;
 }
 chrome.runtime.onStartup.addListener(checkOncePerSession);
 checkOncePerSession();

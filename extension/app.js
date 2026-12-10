@@ -2,7 +2,7 @@ import { byUnitPrice, deals, headStats, isBestMatch, search } from "./lib/catalo
 import { groupList, listId, listText, toggle } from "./lib/list.js";
 import { formatPostal, postalProblem, province } from "./lib/geo.js";
 import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
-import { getList, getSession, getSettings, saveList, saveSettings } from "./lib/storage.js";
+import { getList, getSession, getSettings, packaged, saveList, saveSettings } from "./lib/storage.js";
 import { LIST_PREFIX } from "./lib/sync.js";
 
 /** @typedef {import("./lib/types.js").Row} Row */
@@ -54,6 +54,18 @@ function mark(store, small = false) {
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const money = (n) => "$" + n.toFixed(2);
+
+// Product links come from the stores' data (and the list, through sync): only https links are
+// made into links.
+const httpsUrl = (url) => {
+  try {
+    return url && new URL(url).protocol === "https:" ? url : null;
+  } catch {
+    return null;
+  }
+};
+/** `html` (already escaped) as a link to `url` when it's a safe one. */
+const link = (url, html) => (httpsUrl(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${html}</a>` : html);
 
 // --- data ---------------------------------------------------------------------------
 
@@ -118,7 +130,7 @@ function item(r, i) {
   const ends = endLabel(r.endsAt, state.today);
   const endsHtml = ends ? ` · <span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${ends}</span>` : "";
   return `<li>
-    ${mark(r.store)}<div class="name">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${brand}${esc(r.name)}</a>` : `${brand}${esc(r.name)}`}${flag}</div><div class="price">${was}${money(r.price)}${suffix}</div>${clipButton(r, i)}
+    ${mark(r.store)}<div class="name">${link(r.url, `${brand}${esc(r.name)}`)}${flag}</div><div class="price">${was}${money(r.price)}${suffix}</div>${clipButton(r, i)}
     <div class="meta">${esc(size)} · ${esc(r.store)}${r.offer ? ` · <span class="offer">${esc(r.offer)}</span>` : ""}${endsHtml}</div><div class="unit">${per}${off}</div>
   </li>`;
 }
@@ -127,7 +139,7 @@ function render() {
   if (!state.rows.length) {
     $("status").textContent = "";
     $("results").innerHTML = state.settings?.postalCode
-      ? `<div class="empty">No flyers yet. Press <b>Update flyers</b>: every store takes about 20 seconds in all.</div>`
+      ? `<div class="empty">No flyers yet. Press <b>Update flyers</b>: it takes a minute or two.</div>`
       : `<div class="empty">Enter your postal code in settings (the gear at the top) to find the flyers near you.</div>`;
     return;
   }
@@ -234,12 +246,15 @@ function renderList() {
       const byWeight = it.size?.startsWith("/");
       const saleEnded = hasEnded(it.endsAt, today);
       const ends = !saleEnded && endLabel(it.endsAt, today);
-      const meta = [byWeight ? "sold by weight" : it.size, it.offer,
-        it.ended ? `<span class="ended">not in this week's flyer</span>` : saleEnded ? `<span class="ended">sale ended</span>` : ends ? `<span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${ends}</span>` : null].filter(Boolean);
+      // store text is escaped here; only the end-date label is markup
+      const meta = [byWeight ? "sold by weight" : it.size, it.offer].filter(Boolean).map(esc);
+      if (it.ended) meta.push(`<span class="ended">not in this week's flyer</span>`);
+      else if (saleEnded) meta.push(`<span class="ended">sale ended</span>`);
+      else if (ends) meta.push(`<span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${esc(ends)}</span>`);
       return `<li class="${it.done ? "done" : ""}">
         <input type="checkbox" data-done="${esc(it.id)}" ${it.done ? "checked" : ""} aria-label="Got it">
-        <div><div class="name">${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${name}</a>` : name}</div>
-          <div class="meta">${meta.map((m) => (m.startsWith("<") ? m : esc(m))).join(" · ")}</div></div>
+        <div><div class="name">${link(it.url, name)}</div>
+          <div class="meta">${meta.join(" · ")}</div></div>
         <div class="price">${it.price != null ? money(it.price) : ""}${byWeight ? `<small>${esc(it.size)}</small>` : ""}</div>
         <button class="icon small" data-remove="${esc(it.id)}" title="Remove" aria-label="Remove">✕</button>
       </li>`;
@@ -314,7 +329,7 @@ async function exportJson() {
   const blob = new Blob([JSON.stringify(all, null, 1)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `flyerless-${new Date().toISOString().slice(0, 10)}.json` });
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000); // Firefox loses a download revoked at once
 }
 
 // --- events -------------------------------------------------------------------------
@@ -340,8 +355,6 @@ $("storeSettings").addEventListener("change", async (e) => {
   await saveSettings((s) => { for (const x of s.stores) if (x.id === id) x.enabled = e.target.checked; });
 });
 // Postal code: checked when it's entered, saved only when valid, with a ✓ once saved.
-/** @type {Record<string, unknown> | null} */
-let fsaTable = null;
 /** @param {"saved" | ""} kind @param {string} [problem] */
 function showPostal(kind, problem) {
   $("postalState").textContent = problem ?? (kind === "saved" ? "✓ Saved" : "");
@@ -357,8 +370,7 @@ $("postal").addEventListener("change", async (e) => {
     await saveSettings((s) => { delete s.postalCode; });
     return showPostal("");
   }
-  fsaTable ??= await (await fetch(chrome.runtime.getURL("data/fsa.json"))).json();
-  const problem = postalProblem(postal, fsaTable ?? undefined);
+  const problem = postalProblem(postal, await packaged("data/fsa.json"));
   if (problem) return showPostal("", problem);
   await saveSettings((s) => { s.postalCode = postal; });
   showPostal("saved");
@@ -406,19 +418,25 @@ $("clearYes").addEventListener("click", async () => {
   await chrome.storage.local.clear();
   await chrome.storage.sync.remove(Object.keys(await chrome.storage.sync.get(null)).filter((k) => k.startsWith(LIST_PREFIX)));
   $("clearConfirm").hidden = true;
+  loadData();
 });
 document.addEventListener("keydown", (e) => {
   if ($("settings").open || $("listDialog").open) return; // Esc closes the dialog, and keys typed there stay there
   if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
   if (e.key === "Escape") { $("q").value = ""; state.sort = null; state.dir = "asc"; refresh(); }
 });
-chrome.storage.onChanged.addListener((changes, area) => {
+// Not storage.local: its change events carry the old and new flyers and price histories,
+// megabytes per store. The worker sets the small `rowsSaved` session key after each save.
+let reload;
+chrome.storage.session.onChanged.addListener((changes) => {
+  if (changes.status) showStatus();
+  if (changes.rowsSaved) { clearTimeout(reload); reload = setTimeout(loadData, 300); }
+});
+// from this page, or another computer through sync
+chrome.storage.sync.onChanged.addListener((changes) => {
   const keys = Object.keys(changes);
-  if (area === "session") showStatus();
-  // from this page, or another computer through sync
-  else if (area === "sync" && keys.includes("prefs")) loadData();
-  else if (area === "sync" && keys.some((k) => k.startsWith(LIST_PREFIX))) getList().then(showList);
-  else if (area === "local" && keys.some((k) => k.startsWith("rows:"))) loadData();
+  if (keys.includes("prefs")) loadData();
+  else if (keys.some((k) => k.startsWith(LIST_PREFIX))) getList().then(showList);
 });
 
 // first run: ask for the postal code, which most stores need

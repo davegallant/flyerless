@@ -7,6 +7,10 @@
 // can break when the sites change. The API key is the public one the sites embed in their
 // own pages.
 
+import { MAX_STORE_KM, distanceKm } from "./geo.js";
+import { pause } from "./polite.js";
+import { formatSize as format } from "./units.js";
+
 // banner id (as the API names it) -> the site whose page the requests go through
 export const PCX_BANNERS = {
   nofrills: { origin: "https://www.nofrills.ca" },
@@ -31,9 +35,6 @@ export function groceryAisles(filterGroups) {
   const codes = aisles.filter((v) => GROCERY_AISLES.test(v.name) && v.count > 0).map((v) => v.code);
   return codes.length ? codes : [null];
 }
-
-// A banner with no store this close to the postal code is skipped.
-export const MAX_STORE_KM = 25;
 
 /**
  * `fetch` makes requests from a page on the banner's site (see offscreen.js), where PC
@@ -61,14 +62,11 @@ export async function fetchPcxFlyer(banner, [lat, lng], known, fetch) {
       await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
   };
-  const rad = Math.PI / 180;
-  const km = (a, b) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin(((b[0] - a[0]) * rad) / 2) ** 2 +
-    Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(((b[1] - a[1]) * rad) / 2) ** 2));
   let store = known;
   if (!store) {
     const stores = (await getJson(`${API}/v1/pickup-locations?bannerIds=${banner}`))
       .filter((s) => s.locationType === "STORE" && s.visible !== false && s.geoPoint)
-      .map((s) => ({ id: s.storeId, name: s.name, km: km([lat, lng], [s.geoPoint.latitude, s.geoPoint.longitude]) }))
+      .map((s) => ({ id: s.storeId, name: s.name, km: distanceKm([lat, lng], [s.geoPoint.latitude, s.geoPoint.longitude]) }))
       .sort((a, b) => a.km - b.km);
     if (!stores.length || stores[0].km > MAX_STORE_KM) return { store: null, nearestKm: stores[0] ? Math.round(stores[0].km) : null };
     store = { id: stores[0].id, name: stores[0].name };
@@ -98,6 +96,7 @@ export async function fetchPcxFlyer(banner, [lat, lng], known, fetch) {
       const batch = [];
       for (let q = p; q < p + 4 && q <= pages; q++) batch.push(page(q, aisle));
       grids.push(...(await Promise.all(batch)));
+      if (p + 4 <= pages) await pause(500); // as between Metro's pages
     }
     return grids;
   };
@@ -135,12 +134,17 @@ const amount = (s) => {
 };
 
 // "6x93.0 ml" -> "6 x 93 mL", "1.89 l" -> "1.89 L", "1.4 kg" stays.
-export function formatSize(size) {
-  const m = size.match(/^(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(g|kg|ml|l|ea)$/i);
-  if (!m) return size;
-  const [, pack, num, unit] = m;
-  const u = { ml: "mL", l: "L" }[unit.toLowerCase()] ?? unit.toLowerCase();
-  return `${pack ? `${pack} x ` : ""}${+num} ${u}`;
+export const formatSize = (/** @type {string} */ size) => format(size);
+
+/** The product page: `link` is a path on `origin`; anything that would leave it is dropped. */
+export function productUrl(/** @type {string | null} */ origin, /** @type {string | null | undefined} */ link) {
+  if (!origin || !link?.startsWith("/") || link.startsWith("//")) return null;
+  try {
+    const url = new URL(link, origin);
+    return url.origin === origin ? url.href : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -188,7 +192,7 @@ export function parsePcxTiles(tiles, origin = null) {
     } else if (size) {
       size = formatSize(size);
     }
-    items.push({ name, brand: t.brand || null, price, regularPrice: regular != null && regular > price ? regular : null, size, url: origin && t.link ? `${origin}${t.link}` : null,
+    items.push({ name, brand: t.brand || null, price, regularPrice: regular != null && regular > price ? regular : null, size, url: productUrl(origin, t.link),
       endsAt: t.ends ?? null, ...(offer ? { offer } : {}) });
   }
   return items;

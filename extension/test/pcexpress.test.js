@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatSize, groceryAisles, parsePcxTiles } from "../lib/pcexpress.js";
+import { formatSize, groceryAisles, parsePcxTiles, productUrl } from "../lib/pcexpress.js";
 
 // Tile fields as fetchPcxFlyer returns them, copied from the sites' flyer pages.
 const tile = (fields) => ({ id: "x", brand: null, sale: null, was: null, regular: null, size: null, deal: null, ...fields });
@@ -67,4 +67,14 @@ test("reads the grocery aisles only, or everything without an aisle filter", () 
   assert.deepEqual(groceryAisles([]), [null]);
   assert.deepEqual(groceryAisles(undefined), [null]);
   assert.deepEqual(groceryAisles([{ code: "category", values: [{ code: "2", name: "Home & Kitchen", count: 3 }] }]), [null]);
+});
+
+test("product links stay on the store's site", () => {
+  const origin = "https://www.nofrills.ca";
+  assert.equal(productUrl(origin, "/en/milk/p/123_EA"), "https://www.nofrills.ca/en/milk/p/123_EA");
+  assert.equal(productUrl(origin, ".evil.example/x"), null);
+  assert.equal(productUrl(origin, "@evil.example/x"), null);
+  assert.equal(productUrl(origin, "//evil.example/x"), null);
+  assert.equal(productUrl(origin, null), null);
+  assert.equal(productUrl(null, "/en/milk/p/123_EA"), null);
 });

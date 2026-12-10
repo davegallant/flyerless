@@ -8,15 +8,19 @@ import { fetchSobeysFlyer } from "./lib/sobeys.js";
 
 const JOBS = { pcexpress: fetchPcxFlyer, sobeys: fetchSobeysFlyer };
 
+// A request through the frame that hasn't answered in this long fails (as politeFetch does).
+const REQUEST_TIMEOUT_MS = 30_000;
+
 /** @param {{ origin: string, job: "pcexpress" | "sobeys", args: any }} msg */
 export async function runJob({ origin, job, args }) {
   const frame = document.createElement("iframe");
   const pending = new Map();
   let nextId = 0;
   let ready;
+  let loadTimer;
   const loaded = new Promise((resolve, reject) => {
     ready = resolve;
-    setTimeout(() => reject(new Error(`${new URL(origin).host} didn't load`)), 20000);
+    loadTimer = setTimeout(() => reject(new Error(`${new URL(origin).host} didn't load`)), 20000);
   });
   const onMessage = (e) => {
     if (e.source !== frame.contentWindow || e.origin !== origin) return;
@@ -31,10 +35,15 @@ export async function runJob({ origin, job, args }) {
   (document.body ?? document.documentElement).append(frame);
   try {
     await loaded;
+    clearTimeout(loadTimer);
     // fetch() through the frame, returning just what the fetchers use of a Response
     const siteFetch = (url, init = {}) => new Promise((resolve, reject) => {
       const id = nextId++;
-      pending.set(id, (r) => (r.error ? reject(new Error(r.error)) : resolve({
+      const timer = setTimeout(() => {
+        pending.delete(id);
+        reject(new Error(`no answer from ${new URL(String(url), origin).host} in ${REQUEST_TIMEOUT_MS / 1000} s`));
+      }, REQUEST_TIMEOUT_MS);
+      pending.set(id, (r) => (clearTimeout(timer), r.error ? reject(new Error(r.error)) : resolve({
         ok: r.ok,
         status: r.status,
         text: async () => r.text,
@@ -44,6 +53,7 @@ export async function runJob({ origin, job, args }) {
     });
     return await /** @type {(...a: any[]) => Promise<any>} */ (JOBS[job])(...args, siteFetch);
   } finally {
+    clearTimeout(loadTimer);
     window.removeEventListener("message", onMessage);
     frame.remove();
   }

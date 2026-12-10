@@ -8,6 +8,11 @@
   their own.
 - When a store's new flyer comes back nearly empty on Thursday (it isn't out yet), the earlier
   one is kept and the store is tried again every hour, instead of showing a few items all week.
+- Chains with no store within 25 km are skipped: FreshCo used to show a far-away store's flyer
+  in Quebec and Atlantic Canada.
+- Starting the browser no longer fetches every flyer twice, and a site that stops answering no
+  longer holds up the update.
+- Product links that would lead off the store's site are dropped. Needs Chrome 130 or later.
 - New stores: Atlantic Superstore (Nova Scotia, New Brunswick, PEI), Dominion (Newfoundland and
   Labrador), Your Independent Grocer (across Canada), Maxi and Provigo (Quebec), Safeway (BC to
   Manitoba) and Thrifty Foods (BC).

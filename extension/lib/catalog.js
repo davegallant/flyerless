@@ -6,7 +6,7 @@ import { parseSize, unitPrice } from "./units.js";
 import { lastFlyerStart } from "./schedule.js";
 import { checkPrice } from "./validate.js";
 
-const HISTORY_LIMIT = 20; // flyer weeks of prices kept per item
+const HISTORY_LIMIT = 12; // flyer weeks of prices kept per item
 const HISTORY_WEEKS = 12; // items not seen for this long are forgotten
 
 export const itemKey = (item) => `${item.brand ?? ""} ${item.name} ${item.size ?? ""}`.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
@@ -28,8 +28,9 @@ export function buildRows(store, items, history, week = 0) {
   });
 }
 
-/** Days since 1970 of the flyer week's start: a compact week id. */
-export const flyerWeek = (start) => Math.round(start.getTime() / 864e5);
+/** Days since 1970 of the flyer week's start (its local date, so DST can't shift it): a
+ *  compact week id. */
+export const flyerWeek = (start) => Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) / 864e5;
 
 /** Drop items last priced more than HISTORY_WEEKS before `week`. */
 export function pruneHistory(history, week) {
@@ -49,15 +50,24 @@ const NOT_OUT_SHARE = 0.5;
 const NOT_OUT_MIN_LAST_WEEK = 50; // smaller flyers vary too much to judge
 const NOT_OUT_DAYS = 2;
 
-/** Whether `count` items, against the store's `history`, look like a flyer not published yet. */
-export function flyerNotOut(count, history, week, now = new Date()) {
-  if (now.getTime() - lastFlyerStart(now).getTime() > NOT_OUT_DAYS * 864e5) return false;
+/** Whether it's early enough in the flyer week for flyerNotOut to judge. */
+export const flyerJustSwitched = (now = new Date()) => now.getTime() - lastFlyerStart(now).getTime() <= NOT_OUT_DAYS * 864e5;
+
+/** How many different items have a unit price: what the price history counts. */
+export const pricedCount = (items) =>
+  new Set(items.filter((i) => unitPrice(i.price, parseSize(i.size))).map(itemKey)).size;
+
+/** Whether `count` items, against the store's `history`, look like a flyer not published yet.
+ *  `priced` is how many of them have a unit price (pricedCount), since only those are in the
+ *  history it's compared with. */
+export function flyerNotOut(count, history, week, { now = new Date(), priced = count } = {}) {
+  if (!flyerJustSwitched(now)) return false;
   if (count === 0) return true;
   const last = lastWeekCount(history, week);
-  return last >= NOT_OUT_MIN_LAST_WEEK && count < last * NOT_OUT_SHARE;
+  return last >= NOT_OUT_MIN_LAST_WEEK && priced < last * NOT_OUT_SHARE;
 }
 
-const LABEL_ORDER ={ "/100g": 0, "/100ml": 1, "/ea": 2, "/100sheets": 3, "/m": 4 };
+const LABEL_ORDER = { "/100g": 0, "/100ml": 1, "/ea": 2, "/100sheets": 3, "/m": 4 };
 
 /** Unit price within each unit (per 100 g, per 100 mL, per item); unknown sizes last. */
 export const byUnitPrice = (a, b) =>
