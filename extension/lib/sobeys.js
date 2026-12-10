@@ -1,15 +1,17 @@
-// Sobeys Inc. sites (Sobeys, FreshCo). Their flyer pages are filled from an Algolia search
-// index of products with their promotions, which only answers the sites' own pages, so the
-// requests go through one (see fetchSobeysFlyer). It isn't documented, so this can break when the
-// sites change. (The sites' own store finder needs a token their page scripts make, so
-// stores are found from their public store pages instead.) The Algolia keys are the public, search-only keys each site embeds
-// in its own pages.
+// Sobeys Inc. sites (Sobeys, FreshCo, Safeway, Thrifty Foods). Their flyer pages are filled
+// from an Algolia search index of products with their promotions, which only answers the
+// sites' own pages, so the requests go through one (see fetchSobeysFlyer). It isn't
+// documented, so this can break when the sites change. (The sites' own store finder needs a
+// token their page scripts make, so stores are found from their public store pages instead.)
+// The Algolia keys are the public, search-only keys each site embeds in its own pages.
 
 import { localDay } from "./schedule.js";
 
 export const SOBEYS_SITES = {
   sobeys: { origin: "https://www.sobeys.com", algoliaKey: "fe555974f588b3e76ad0f1c548113b22" },
   freshco: { origin: "https://www.freshco.com", algoliaKey: "425f09dfeda73e59bc3630b634257242" },
+  safeway: { origin: "https://www.safeway.ca", algoliaKey: "626ed0e489d96920499cef24b4dd25d6" },
+  thrifty: { origin: "https://www.thriftyfoods.com", algoliaKey: "34c3bac5247a585729ec577158f421d0" },
 };
 /**
  * `fetch` makes requests from a page on the site (see offscreen.js), where its search index

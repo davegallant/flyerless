@@ -40,8 +40,13 @@
     "https://www.zehrs.ca/*",
     "https://www.atlanticsuperstore.ca/*",
     "https://www.newfoundlandgrocerystores.ca/*",
+    "https://www.yourindependentgrocer.ca/*",
+    "https://www.maxi.ca/*",
+    "https://www.provigo.ca/*",
     "https://www.freshco.com/*",
     "https://www.sobeys.com/*",
+    "https://www.safeway.ca/*",
+    "https://www.thriftyfoods.com/*",
     "https://www.farmboy.ca/*",
     "https://backflipp.wishabi.com/*"
   ],
@@ -54,8 +59,13 @@
         "https://www.realcanadiansuperstore.ca/robots.txt",
         "https://www.atlanticsuperstore.ca/robots.txt",
         "https://www.newfoundlandgrocerystores.ca/robots.txt",
+        "https://www.yourindependentgrocer.ca/robots.txt",
+        "https://www.maxi.ca/robots.txt",
+        "https://www.provigo.ca/robots.txt",
         "https://www.sobeys.com/robots.txt",
-        "https://www.freshco.com/robots.txt"
+        "https://www.freshco.com/robots.txt",
+        "https://www.safeway.ca/robots.txt",
+        "https://www.thriftyfoods.com/robots.txt"
       ],
       "js": [
         "content/relay.js"

@@ -12,9 +12,10 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   a 0.5 s pause between batches. Benchmark (2026-12-09): Metro (1,469 items) and Food Basics
   (1,348) took 17 s together. Requests send the browser's cookies, so the picked store's flyer is
   returned.
-- **Sobeys, FreshCo, No Frills, Superstore, Loblaws, Zehrs, Atlantic Superstore, Dominion:** these sites block scripted requests
-  to their pages (Akamai bot protection). The services their pages call (Sobeys' and FreshCo's
-  Algolia product index; PC Express' API for the Loblaw banners) only answer the sites' own pages.
+- **Sobeys Inc. (Sobeys, FreshCo, Safeway, Thrifty Foods) and the Loblaw banners (No Frills,
+  Superstore, Loblaws, Zehrs, Independent, Atlantic Superstore, Dominion, Maxi, Provigo):** these
+  sites block scripted requests to their pages (Akamai bot protection). The services their pages call (Sobeys Inc.'s
+  Algolia product index, one app with a search key per site; PC Express' API for the Loblaw banners) only answer the sites' own pages.
   The extension makes the same calls from a page on each site: its `robots.txt`, loaded in a
   hidden frame (`frames.js`), where `content/relay.js` makes the requests. Chrome holds the
   frames in an offscreen document (`offscreen.js`); Firefox has no offscreen API, but its
@@ -24,6 +25,8 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   - Benchmark (2026-12-09, London, ON): Sobeys 1,603 items; FreshCo 733 (the index returns every
     promotion running at the store, a few more than the printed flyer); No Frills 1,394;
     Superstore 3,069; Loblaws 1,931. About 20 s per group of sites.
+  - 2026-12-10: Safeway (Vancouver) 1,974 items, Thrifty Foods 1,113, Maxi (Montreal) 958. The
+    Thursday flyer for the other Loblaw banners was still empty at 11 a.m.
   - For the Loblaw banners only the grocery aisles are read (Food, Household Supplies, Baby, Pet
     Food). Two-thirds of Superstore's flyer is beauty, home and toys.
   - These services are undocumented and can break whenever the sites change.
@@ -69,8 +72,10 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 - First run: when nothing has been fetched yet, saving the first postal code (or granting site
   access in Firefox, if that comes last) starts an update. After that, changes wait for Update.
 - Metro-platform stores carry `provinces` (Metro ON/QC, Food Basics ON, Super C QC), since their
-  flyer is picked by cookie, not distance. Atlantic Superstore (PC Express banner `rass`, NS/NB/PE)
-  and Dominion (`dominion`, NL) carry them too, so other provinces skip them without a request. `province()` in `lib/geo.js` maps the postal code's
+  flyer is picked by cookie, not distance. Regional chains carry them too, so other provinces skip
+  them without a request: Atlantic Superstore (PC Express banner `rass`, NS/NB/PE), Dominion
+  (`dominion`, NL), Maxi (QC/NB), Provigo (QC); Safeway (BC/AB/SK/MB) and Thrifty Foods (BC),
+  which also matters because the Sobeys reader takes the nearest store however far. `province()` in `lib/geo.js` maps the postal code's
   first letter; stores outside it are skipped with a log line.
 
 - The user's postal code stays in the browser. Its first three characters (FSA) are looked up in
