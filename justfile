@@ -37,6 +37,14 @@ test:
     npm test
     npm run typecheck
 
+# show how searches split into best matches and mentions, over the real names in the test fixture
+search-eval *queries:
+    node scripts/search-eval.mjs {{queries}}
+
+# refresh extension/test/catalog-names.json from the flyers stored in the `just run` profile
+export-names:
+    node scripts/export-names.mjs
+
 # check the store package with Firefox's add-on linter
 lint:
     npm run lint

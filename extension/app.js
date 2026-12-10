@@ -1,4 +1,4 @@
-import { byUnitPrice, deals, isBestMatch, search } from "./lib/catalog.js";
+import { byUnitPrice, deals, headStats, isBestMatch, search } from "./lib/catalog.js";
 import { groupList, listId, listText, toggle } from "./lib/list.js";
 import { formatPostal, postalProblem, province } from "./lib/geo.js";
 import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
@@ -131,8 +131,9 @@ function render() {
   const visible = live.filter((r) => !state.hidden.has(r.store));
   const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
   // a search shows what is the thing first ("Bananas"), then what only mentions it ("Banana Bread")
-  const best = state.mode === "search" ? matched.filter((r) => isBestMatch(r, state.q)) : matched;
-  const rest = state.mode === "search" ? matched.filter((r) => !isBestMatch(r, state.q)) : [];
+  const stats = headStats(state.rows);
+  const best = state.mode === "search" ? matched.filter((r) => isBestMatch(r, state.q, stats)) : matched;
+  const rest = state.mode === "search" ? matched.filter((r) => !isBestMatch(r, state.q, stats)) : [];
   const top = sorted(best), more = sorted(rest);
   $("status").textContent = (state.mode === "deals"
     ? `Top deals this week · ${matched.length} items`

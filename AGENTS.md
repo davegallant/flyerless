@@ -114,16 +114,27 @@ per 100 sheets, per metre, or per item.
 ## Search ranking
 
 `search()` in `lib/catalog.js` keeps rows where every search word (or its singular) starts a word
-in brand + name, ignoring case and accents. The app then splits them with `isBestMatch()`:
+in brand + name, ignoring case and accents. The app then splits them with `isBestMatch()`: best
+matches first, the rest in a collapsed "N more that mention…" section (open, with a hint, when
+there's no best match). The chosen sort applies within each.
 
-- A best match has the last search word as the name's head noun: the last word, ignoring
-  anything after a comma or bracket and a trailing size. "Organic Bananas, Bunch" is a best match
-  for "banana"; "Banana Greek Yogurt" isn't.
-- Names with "flavoured", "scented", "style", "infused" or "inspired" are never best matches.
-- Best matches show first; the rest go in a collapsed "N more that mention…" section. The chosen
-  sort applies within each. With no best match, a hint is shown and the rest are listed open.
+- A best match has the last search word as the name's head noun. Grocery names mostly end with
+  what the thing is, but Sobeys, FreshCo and the Loblaw banners often put the flavour last
+  ("Pudding Cups Banana"), so a word list or "last word" rule isn't enough.
+- `headStats()` learns from the catalog how often each word ends a name: "yogurt" 0.55, "pizza"
+  0.46, "banana" 0.16. A name isn't a best match if another word in it scores over 1.5x the head
+  (`OUTRANK`). Words seen 10+ times that rarely end a name ("lean") are skipped as descriptors.
+- Head-noun detection handles commas (the part ending in the most product-like word: "Hawaiian
+  Pizza, Casa Di Mama", "Chicken, Bacon and Onion Pizza"), cuts at with/on/in/for/from, and
+  ignores packaging and units ("Bag of Apples", "4 lb bag").
 - Hand-rolled on purpose: no search library. BM25-style ranking wouldn't help, since the term
   appears once in every match.
+- **Check changes against real data, not a few names.** `test/catalog-names.json` holds every
+  product name from a real fetch (refresh with `just export-names`). `test/search-cases.js` lists
+  searches with names that must and mustn't be best matches; `test/search.test.js` asserts them.
+  `just search-eval [query...]` prints the split for every case; diff its output before and
+  after a change, since most regressions show up in searches no case covers. Known misses are
+  listed in `search-cases.js` and printed by the eval.
 
 ## Price validation
 
