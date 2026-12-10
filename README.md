@@ -30,7 +30,7 @@ To run the latest code, load it from a copy of this repository:
 The extension runs from that folder. After a `git pull`, click the reload arrow on its card in
 `brave://extensions`.
 
-**Just trying it out?** Run `just run` instead. This starts Brave (or Chromium, or Chrome, if
+**Just trying it out?** Run `just chrome` instead. This starts Brave (or Chromium, or Chrome, if
 Brave isn't installed) with the extension loaded from this folder, and opens the app. It uses a
 separate profile, such as `.brave-profile/`, so your own profile is untouched. Set `BROWSER_BIN` to
 pick a browser. Recent Google Chrome versions may refuse to load the extension this way; use
@@ -98,7 +98,8 @@ store from updating until its reader is fixed. For the technical details, see
 extension/
   manifest.json     extension manifest (Manifest V3)
   background.js     service worker: stores, updates, schedule, saving
-  offscreen.js      hidden frames for sites that only answer their own pages
+  frames.js         hidden frames for sites that only answer their own pages
+  offscreen.js      runs them in Chrome (Firefox's background page runs them itself)
   content/relay.js  makes those requests from inside a site's frame
   app.html/.js/.css the app page
   lib/              parsers and logic (metro, pcexpress, sobeys, farmboy, flipp, units,
@@ -117,8 +118,10 @@ Types are checked with TypeScript (`tsc`) using JSDoc comments; this only reads 
 - `just build` makes the store package, `web-ext-artifacts/flyerless-<version>.zip`.
 - `just screenshot` retakes `docs/screenshot.png` with sample items in a headless browser. Pass a
   search term to show a different search: `just screenshot butter`.
-- After changing code, re-run `just run`, or reload the extension in `brave://extensions`.
+- After changing code, re-run `just chrome`, or reload the extension in `brave://extensions`.
   Restarting the browser can keep running the old service worker.
+- `just firefox` runs it in Firefox (a temporary profile that reloads on edits) or, if Firefox
+  isn't installed, LibreWolf (`.librewolf-profile`; re-run after edits).
 
 ## Releasing
 
@@ -137,8 +140,7 @@ Until a store's secrets are set, a tag only makes the GitHub release:
   To upload on each tag, add the `CWS_CLIENT_ID`, `CWS_CLIENT_SECRET`, `CWS_REFRESH_TOKEN`,
   `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID` (`mlfakadcgjmlkcpckbbnpijhcambkago`) secrets to the
   GitHub repo. Until then, upload the zip from `just build` in the developer dashboard.
-- **Firefox Add-ons:** wait until it runs in Firefox (see Limitations). Then submit the zip at
-  addons.mozilla.org's Developer Hub, and add the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets
+- **Firefox Add-ons:** submit the zip at addons.mozilla.org's Developer Hub, and add the `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` secrets
   (an API key from the Developer Hub).
 
 ## Limitations
@@ -148,9 +150,8 @@ Until a store's secrets are set, a tag only makes the GitHub release:
 - **Metro, Food Basics and Super C** only use your postal code to tell your province: Metro is in
   Ontario and Quebec, Food Basics in Ontario, Super C in Quebec. Within it, they show the flyer for
   the store you've picked on their websites, or a default store.
-- **Chromium only for now.** It runs in Chrome and Brave, not Firefox. It loads in Firefox but
-  can't fetch flyers there: it relies on a few Chrome-only features, so it needs a small port
-  first.
+- **Firefox 143 or later.** Firefox asks before an extension can read other sites: press
+  **Allow access** in the app the first time.
 - **Desktop only.** Mobile Brave and Chrome don't run extensions.
 - **Search is plain text** on brand and name, ignoring accents, capitals and plurals. "peanut
   butter" also finds peanut butter cookies. There are no synonyms or categories.

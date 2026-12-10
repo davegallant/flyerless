@@ -16,8 +16,9 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   to their pages (Akamai bot protection). The services their pages call (Sobeys' and FreshCo's
   Algolia product index; PC Express' API for the Loblaw banners) only answer the sites' own pages.
   The extension makes the same calls from a page on each site: its `robots.txt`, loaded in a
-  hidden frame of an offscreen document (`offscreen.js`), where `content/relay.js` makes the
-  requests. No window or tab opens. The sites send `X-Frame-Options: SAMEORIGIN`, so a session
+  hidden frame (`frames.js`), where `content/relay.js` makes the requests. Chrome holds the
+  frames in an offscreen document (`offscreen.js`); Firefox has no offscreen API, but its
+  background is a page, so `background.js` holds them itself. No window or tab opens. The sites send `X-Frame-Options: SAMEORIGIN`, so a session
   rule drops that header (and CSP) for those `robots.txt` frames only when they aren't in a tab,
   i.e. only for the extension's own frame.
   - Benchmark (2026-12-09, London, ON): Sobeys 1,603 items; FreshCo 733 (the index returns every
@@ -151,7 +152,8 @@ categories (returned by Sobeys, FreshCo and PC Express, not stored yet) would do
 extension/
   manifest.json     MV3 manifest
   background.js     service worker: stores, updates, schedule, saving
-  offscreen.js      hidden frames for sites that only answer their own pages
+  frames.js         hidden frames for sites that only answer their own pages
+  offscreen.js      Chrome's offscreen document, which runs frames.js (Firefox's background does)
   content/relay.js  makes those requests from inside the site's frame
   app.html/.js/.css the app page
   lib/              parsers and logic, no browser APIs: metro, pcexpress, sobeys, flipp,
@@ -164,7 +166,7 @@ extension/
 
 ## Commands and checks
 
-- `just run`: launches a browser with the extension from this checkout and a profile of its own
+- `just chrome`: launches a browser with the extension from this checkout and a profile of its own
   (`.brave-profile/`, `.chromium-profile/` or `.chrome-profile/`). `scripts/browser.sh` picks
   the browser: `BROWSER_BIN`, else Brave, else Chromium, else Google Chrome. Chrome 137+ ignores
   `--load-extension` by default; the recipe turns that check off, but newer versions may still
@@ -180,7 +182,7 @@ extension/
 - `just store-images`: the same script with `--store` writes the Chrome Web Store images to
   `docs/store/` (three 1280x800 screenshots, the 440x280 promo tile and the padded 128x128 store icon). The listing text is in
   `docs/store-listing.md`.
-- After changing extension code, re-run `just run` or reload from `brave://extensions`.
+- After changing extension code, re-run `just chrome` or reload from `brave://extensions`.
   Restarting the browser can keep an old service worker running.
 
 ## Packaging and release
@@ -197,16 +199,21 @@ extension/
   of `flyerless@davegallant.ca`, and `locationInfo` as collected data: the postal area goes to
   Flipp, and the nearest store's number (worked out locally) to every other chain. Keep
   `PRIVACY.md` and `docs/store-listing.md` in step when what's sent changes.
-- Firefox doesn't run it yet. It loads, but no store fetches. The port needs three changes:
-  1. **Hidden frames:** `chrome.offscreen` doesn't exist in Firefox (`web-ext lint` warns about
-     it). Firefox's background is a real page, so the frames from `offscreen.js` can live there.
-     Only Sobeys, FreshCo and the Loblaw banners use them.
-  2. **Relay check:** `content/relay.js` uses `location.ancestorOrigins` to confirm the extension
-     framed it. Firefox lacks it; use another check, such as a token in the frame URL.
-  3. **Host permissions:** Firefox MV3 treats them as opt-in, so every store fails until the user
-     grants them. The app needs a button that calls `permissions.request`.
-  Test with `just firefox`. Then Firefox Add-ons, or self-hosted unlisted signing with an
-  `update_url`, become possible.
+- Firefox (143+, for `storage.local.getKeys`) runs it. What differs from Chrome:
+  1. **Hidden frames:** no `chrome.offscreen`, so `background.js` calls `runJob` from `frames.js`
+     directly in its background page. `web-ext lint` still warns about the guarded offscreen calls
+     and the `offscreen` permission.
+  2. **Relay:** no `location.ancestorOrigins`, so `content/relay.js` relies on its origin checks
+     (messages only from, and posts only to, the extension's origin). A content script's own
+     `fetch` isn't the page's in Firefox, so it uses `content.fetch` with `cloneInto(init)`.
+  3. **Host permissions** are optional in Firefox MV3. The app shows an "Allow access" bar when
+     they're missing, and Update asks for them; `update()` logs and stops without them.
+  - Tested 2026-12-10 in LibreWolf 161, London, ON: every store that works in Brave worked.
+  - `just firefox` uses web-ext with Firefox. LibreWolf forces the remote debugger off
+    (`librewolf.cfg`), so web-ext can't install there; the recipe sideloads a proxy file pointing
+    at `extension/` into `.librewolf-profile` instead (needs `xpinstall.signatures.required`
+    off, which LibreWolf allows and release Firefox doesn't).
+  - Next: submit to Firefox Add-ons, or self-host unlisted signing with an `update_url`.
 - Lint also warns about `innerHTML` in `app.js` (values go through `esc()`); AMO reviewers may ask.
 
 ## Known fragility

@@ -343,9 +343,23 @@ function askForPostal() {
   $("settings").showModal();
   $("postal").focus();
 }
-$("update").addEventListener("click", () => {
+// Firefox treats host permissions as optional and starts without them; they can only be asked
+// for from a click. Chrome grants them at install, so the prompt never shows there.
+const SITES = { origins: chrome.runtime.getManifest().host_permissions ?? [] };
+async function checkAccess() {
+  const ok = await chrome.permissions.contains(SITES);
+  $("access").hidden = ok;
+  return ok;
+}
+$("grantAccess").addEventListener("click", async () => {
+  if (await chrome.permissions.request(SITES)) checkAccess();
+});
+chrome.permissions.onAdded.addListener(checkAccess);
+chrome.permissions.onRemoved.addListener(checkAccess);
+$("update").addEventListener("click", async () => {
   if (!state.settings?.postalCode) askForPostal();
-  else chrome.runtime.sendMessage({ type: "update" });
+  else if (await chrome.permissions.contains(SITES)) chrome.runtime.sendMessage({ type: "update" });
+  else if (await chrome.permissions.request(SITES)) { checkAccess(); chrome.runtime.sendMessage({ type: "update" }); }
 });
 // settings dialog: the gear opens it; the ✕, Esc or a click outside it closes it
 $("openSettings").addEventListener("click", () => $("settings").showModal());
@@ -377,3 +391,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // first run: ask for the postal code, which most stores need
 loadData().then(() => { if (!state.settings?.postalCode) askForPostal(); });
 showStatus();
+checkAccess();

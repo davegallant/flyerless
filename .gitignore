@@ -1,4 +1,4 @@
-# the test browser profiles used by `just run`
+# the test browser profiles used by `just chrome` and `just firefox`
 .*-profile/
 
 # local data from the old Python CLI

@@ -1,5 +1,5 @@
 // Writes extension/test/catalog-names.json: every product name the dev profile has stored,
-// by store, for the search tests. Copies the extension's storage out of the profile `just run`
+// by store, for the search tests. Copies the extension's storage out of the profile `just chrome`
 // uses (so the browser can stay open), opens the app headless with every outside host
 // unresolvable, and reads chrome.storage.local over the DevTools protocol. No packages.
 import { execFileSync, spawn } from "node:child_process";
@@ -16,7 +16,7 @@ const extId = createHash("sha256").update(extDir).digest("hex").slice(0, 32)
 const bin = execFileSync(join(root, "scripts", "browser.sh"), { encoding: "utf8" }).trim();
 const name = /brave/i.test(bin) ? "brave" : /chromium/i.test(bin) ? "chromium" : "chrome";
 const source = join(root, `.${name}-profile`, "Default", "Local Extension Settings", extId);
-if (!existsSync(source)) throw new Error(`No stored flyers in .${name}-profile: run \`just run\` and update the flyers first`);
+if (!existsSync(source)) throw new Error(`No stored flyers in .${name}-profile: run \`just chrome\` and update the flyers first`);
 
 const profile = mkdtempSync(join(tmpdir(), "flyerless-names-"));
 const storage = join(profile, "Default", "Local Extension Settings", extId);

@@ -16,6 +16,7 @@ const FILES = [
   "background.js",
   "offscreen.html",
   "offscreen.js",
+  "frames.js",
   "content",
   "data",
   "icons",
