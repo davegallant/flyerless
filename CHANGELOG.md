@@ -8,7 +8,9 @@
   their own.
 - When a store's new flyer comes back nearly empty on Thursday (it isn't out yet), the earlier
   one is kept and the store is tried again every hour, instead of showing a few items all week.
-- Atlantic Superstore (Nova Scotia, New Brunswick, PEI) and Dominion (Newfoundland and Labrador).
+- New stores: Atlantic Superstore (Nova Scotia, New Brunswick, PEI), Dominion (Newfoundland and
+  Labrador), Your Independent Grocer (across Canada), Maxi and Provigo (Quebec), Safeway (BC to
+  Manitoba) and Thrifty Foods (BC).
 
 ## 0.1.0 - 2026-12-10
 

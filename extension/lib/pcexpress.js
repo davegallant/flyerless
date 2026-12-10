@@ -1,5 +1,5 @@
 // Loblaw's PC Express sites (No Frills, Real Canadian Superstore, Loblaws, Zehrs, Atlantic
-// Superstore, Dominion). Their
+// Superstore, Dominion, Your Independent Grocer, Maxi, Provigo). Their
 // flyer pages are filled from PC Express' API (api.pcexpress.ca), which the pages call
 // themselves: pickup-locations lists every store of a banner with its coordinates, and
 // flyersPage returns a store's flyer items 48 at a time. It only answers the sites' own
@@ -15,6 +15,9 @@ export const PCX_BANNERS = {
   zehrs: { origin: "https://www.zehrs.ca" },
   rass: { origin: "https://www.atlanticsuperstore.ca" }, // Atlantic Superstore: NS, NB, PE
   dominion: { origin: "https://www.newfoundlandgrocerystores.ca" }, // Dominion: NL
+  independent: { origin: "https://www.yourindependentgrocer.ca" },
+  maxi: { origin: "https://www.maxi.ca" }, // QC, and 2 in NB
+  provigo: { origin: "https://www.provigo.ca" }, // QC
 };
 
 // The flyer's aisles ("Aisle" filter) to read. Superstore's flyer is two-thirds general

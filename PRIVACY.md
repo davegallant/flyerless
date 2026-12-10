@@ -30,11 +30,11 @@ that carries Walmart's flyer) for this week's flyer items. Those requests carry:
 
 - **Flipp:** the first three characters of your postal code (the postal area), to find the
   Walmart flyer for your area. Your full postal code is never sent anywhere.
-- **Sobeys, FreshCo, No Frills, Real Canadian Superstore, Loblaws, Zehrs, Atlantic Superstore,
-  Dominion and Farm Boy:** the
+- **Sobeys, FreshCo, Safeway, Thrifty Foods, No Frills, Real Canadian Superstore, Loblaws, Zehrs,
+  Your Independent Grocer, Atlantic Superstore, Dominion, Maxi, Provigo and Farm Boy:** the
   store nearest you, which Flyerless works out in your browser from the stores' public store
-  lists. To find it, Flyerless may read the store pages named after your town. Sobeys' and
-  FreshCo's product search runs on Algolia, a search service, which also receives that store.
+  lists. To find it, Flyerless may read the store pages named after your town. The Sobeys-owned
+  chains' product search (Sobeys, FreshCo, Safeway, Thrifty Foods) runs on Algolia, a search service, which also receives that store.
 - **Metro, Food Basics and Super C:** nothing about your location. Your browser sends its usual
   cookies for those sites, so they show the store you picked there.
 

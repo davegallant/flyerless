@@ -35,6 +35,11 @@ const STORE_MARKS = {
   "Zehrs": ["Z", "#EE3124", "#fff"],
   "Atlantic Superstore": ["AS", "#194B9F", "#fff"],
   "Dominion": ["D", "#E31837", "#fff"],
+  "Your Independent Grocer": ["YI", "#D31245", "#fff"],
+  "Maxi": ["MX", "#FFDD00", "#E2001A"],
+  "Provigo": ["PV", "#E31837", "#fff"],
+  "Safeway": ["SW", "#E31837", "#fff"],
+  "Thrifty Foods": ["TF", "#00843D", "#fff"],
   "Farm Boy": ["FB", "#940A22", "#fff"],
   "Walmart": ["W", "#0071DC", "#FFC220"],
 };

@@ -8,9 +8,9 @@ price, so you can see which deal is really cheapest.
 
 It's a Chrome/Brave extension. There's no server and no account; everything stays in your browser.
 
-**Stores:** Metro, Food Basics, Super C, No Frills, Real Canadian Superstore, Loblaws, Zehrs,
-Atlantic Superstore, Dominion, FreshCo, Sobeys, Farm Boy and Walmart. You get the ones near your
-postal code.
+**Stores:** Metro, Food Basics, Super C, Maxi, Provigo, No Frills, Real Canadian Superstore,
+Loblaws, Zehrs, Your Independent Grocer, Atlantic Superstore, Dominion, Sobeys, FreshCo, Safeway,
+Thrifty Foods, Farm Boy and Walmart. You get the ones near your postal code.
 
 ## Install
 
@@ -88,8 +88,8 @@ $5.99.
 ## Where the flyers come from
 
 - Metro, Food Basics and Super C are read straight from their websites.
-- Sobeys, FreshCo, No Frills, Real Canadian Superstore, Loblaws, Zehrs, Atlantic Superstore and
-  Dominion block ordinary
+- The Sobeys-owned chains (Sobeys, FreshCo, Safeway, Thrifty Foods) and the Loblaw-owned ones
+  (all the others above but Metro, Food Basics, Super C, Farm Boy and Walmart) block ordinary
   requests, so the extension loads their flyer data through a hidden frame on each site.
 - Farm Boy publishes a plain specials list for each store, which the extension reads directly.
 - Walmart's flyer comes from Flipp, the flyer app, which gets it from Walmart. Only groceries and

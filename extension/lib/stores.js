@@ -15,8 +15,14 @@ export const STORES = [
   { id: "zehrs", name: "Zehrs", kind: "pcexpress", banner: "zehrs", enabled: true },
   { id: "atlanticsuperstore", name: "Atlantic Superstore", kind: "pcexpress", banner: "rass", provinces: ["NS", "NB", "PE"], enabled: true },
   { id: "dominion", name: "Dominion", kind: "pcexpress", banner: "dominion", provinces: ["NL"], enabled: true },
+  { id: "independent", name: "Your Independent Grocer", kind: "pcexpress", banner: "independent", enabled: true },
+  { id: "maxi", name: "Maxi", kind: "pcexpress", banner: "maxi", provinces: ["QC", "NB"], enabled: true },
+  { id: "provigo", name: "Provigo", kind: "pcexpress", banner: "provigo", provinces: ["QC"], enabled: true },
   { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", enabled: true },
   { id: "sobeys", name: "Sobeys", kind: "sobeys", site: "sobeys", enabled: true },
+  // The nearest store is taken however far it is, so these western chains keep to their provinces.
+  { id: "safeway", name: "Safeway", kind: "sobeys", site: "safeway", provinces: ["BC", "AB", "SK", "MB"], enabled: true },
+  { id: "thrifty", name: "Thrifty Foods", kind: "sobeys", site: "thrifty", provinces: ["BC"], enabled: true },
   // Farm Boy's site answers ordinary requests; read directly, 10 s apart as it asks.
   { id: "farmboy", name: "Farm Boy", kind: "farmboy", enabled: true },
   // walmart.ca answers scripts with a CAPTCHA; its flyer comes from Flipp's app API.
