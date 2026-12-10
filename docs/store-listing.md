@@ -59,7 +59,7 @@ ranked by unit price.
 
 | Permission | Justification |
 | --- | --- |
-| `storage` | Saves the user's postal code, store choices, this week's flyer items and their grocery list, in the browser. |
+| `storage` | Saves this week's flyer items in the browser, and the user's postal code, store choices and grocery list in the browser's synced storage, so they follow the user's own browser sync to their other computers. |
 | `unlimitedStorage` | A week of flyers from 11 stores is about 12,000 items, and 12 weeks of earlier prices are kept to flag misread prices, which can grow past the default 10 MB limit. |
 | `alarms` | Refreshes the flyers every Thursday at 6 a.m., when stores switch to the new week, and checks each morning for sales that ended mid-week. |
 | `offscreen` | Sobeys, FreshCo, No Frills, Real Canadian Superstore, Loblaws and Zehrs serve their flyer data only to their own pages. The extension opens a hidden offscreen document that frames a page from the store's site (its robots.txt) and requests the flyer data from there, without opening a tab. |

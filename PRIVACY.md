@@ -6,12 +6,22 @@ Flyerless has no server and no account. Everything it stores stays in your brows
 
 In your browser's extension storage (`chrome.storage.local`), on your computer only:
 
+- the nearest store it found for each chain;
+- this week's flyer items, and up to 12 weeks of earlier prices, used to spot misread prices.
+
+In your browser's synced extension storage (`chrome.storage.sync`):
+
 - your postal code;
-- which stores you turned on or off, and the nearest store it found for each;
-- this week's flyer items, and up to 12 weeks of earlier prices, used to spot misread prices;
+- which stores you turned on or off;
 - your grocery list.
 
-**Delete all data** in the settings erases it, and so does removing the extension.
+If you use your browser's sync (Chrome with your Google account, or a Brave Sync chain with
+Extensions turned on), the browser copies the synced items to your other computers through its
+sync service, under that service's terms. Flyerless has no server of its own; with sync off, they
+stay on your computer.
+
+**Delete all data** in the settings erases the flyers, prices and your list (on every computer);
+removing the extension erases everything.
 
 ## What leaves your browser
 
@@ -37,4 +47,4 @@ no data at all.
 
 Questions: open an issue at https://github.com/davegallant/flyerless/issues.
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-10.

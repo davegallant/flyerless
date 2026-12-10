@@ -1,8 +1,10 @@
 # Plan: sync settings and the grocery list across devices
 
-**Status:** parked until Flyerless is published in the Chrome Web Store (0.1.0 was submitted
-2026-12-09). Store installs share one extension ID on every device, which sync needs; unpacked
-copies only match if they load from the same folder path.
+**Status:** done (2026-12-10). Store installs share one extension ID on every device, which sync
+needs; unpacked copies only match if they load from the same folder path. Two changes from the
+plan below: the move from local storage runs each time the worker starts, not only in
+`onInstalled`, so a failed move is retried; and the quota guard is the browser's own error
+(the app says the list is full), not a count.
 
 ## Goal
 

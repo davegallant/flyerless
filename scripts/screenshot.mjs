@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildRows } from "../extension/lib/catalog.js";
 import { toggle } from "../extension/lib/list.js";
+import { listWrites } from "../extension/lib/sync.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const extDir = join(root, "extension");
@@ -79,7 +80,6 @@ const seed = Object.fromEntries(Object.entries(rowsByStore).map(([s, rows]) => [
 let list = [];
 for (const [s, i] of [["Metro", 0], ["Metro", 2], ["No Frills", 2], ["FreshCo", 2], ["Sobeys", 2]]) list = toggle(list, rowsByStore[s][i]);
 list[1] = { ...list[1], done: true };
-seed.list = list;
 
 // Each shot: viewport size and scale (the image is both multiplied), and what to show.
 const SHOTS = store
@@ -119,11 +119,13 @@ try {
   };
   await page("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
 
-  // the worker writes the store list on install; add a sample postal code and the items
-  await waitFor(() => run("chrome.storage.local.get('settings').then((r) => !!r.settings)").then((ok) => ok || null));
+  // once the worker has started (its alarms are set) and found no postal code, so it doesn't
+  // start an update: a sample postal code (settings live in sync storage) and the items
+  await waitFor(() => run("chrome.alarms.get('daily').then((a) => !!a)").then((ok) => ok || null));
+  await sleep(1000);
   await run(`(async () => {
-    const { settings } = await chrome.storage.local.get("settings");
-    await chrome.storage.local.set({ ...${JSON.stringify(seed)}, settings: { ...settings, postalCode: "K1A 0B1" } });
+    await chrome.storage.sync.set({ prefs: { postalCode: "K1A 0B1" } });
+    await chrome.storage.local.set(${JSON.stringify(seed)});
   })()`);
 
   for (const shot of SHOTS) {
@@ -133,7 +135,12 @@ try {
       await page("Page.navigate", { url: `data:text/html;base64,${Buffer.from(shot.html).toString("base64")}` });
       await sleep(500);
     } else {
-      await run(`chrome.storage.local.set({ list: ${JSON.stringify(shot.noList ? [] : list)} })`);
+      // the list is one sync key per item (see extension/lib/sync.js)
+      await run(`(async () => {
+        const old = Object.keys(await chrome.storage.sync.get(null)).filter((k) => k.startsWith("li:"));
+        await chrome.storage.sync.remove(old);
+        await chrome.storage.sync.set(${JSON.stringify(shot.noList ? {} : listWrites([], list).set)});
+      })()`);
       await page("Page.reload");
       await waitFor(() => run("document.querySelectorAll('#results li').length").then((n) => n || null));
       await run(`(() => { const q = document.getElementById("q"); q.value = ${JSON.stringify(shot.search)}; q.dispatchEvent(new Event("input")); })()`);
