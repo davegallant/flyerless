@@ -13,8 +13,11 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** Sleep `ms` plus a jitter. @param {number} [ms] */
 export const pause = (ms = 0) => sleep(ms + jitter());
 
-/** fetch(), after a jitter. @param {string} url @param {RequestInit} [init] */
-export async function politeFetch(url, init) {
+// A request that hasn't answered in this long fails, so a stalled site can't hold up an update.
+export const FETCH_TIMEOUT_MS = 30_000;
+
+/** fetch(), after a jitter, giving up after FETCH_TIMEOUT_MS. @param {string} url @param {RequestInit} [init] */
+export async function politeFetch(url, init = {}) {
   await pause();
-  return fetch(url, init);
+  return fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), ...init });
 }

@@ -63,7 +63,13 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 
 - Every outside request waits 50-300 ms first: `politeFetch` and `pause` in `lib/polite.js` for
   the service worker, and the same wait inline in `content/relay.js` for requests made from a
-  store's page. Fixed pauses (Metro's 0.5 s, Farm Boy's 10 s, Walmart's 0.5 s) get it on top.
+  store's page. Fixed pauses (0.5 s between batches for Metro, Walmart, PC Express pages and
+  Sobeys store pages; Farm Boy's 10 s) get it on top.
+- Requests give up after 30 s (`FETCH_TIMEOUT_MS` in `lib/polite.js`; `REQUEST_TIMEOUT_MS` in
+  `frames.js` for requests through a store's page), so a stalled site can't hold up an update.
+- `update()` claims `running` before its first await, and the once-per-session check is one shared
+  promise: the browser starting runs it twice (top level and `onStartup`), which used to fetch
+  every store twice.
 
 ## Store selection
 
@@ -80,11 +86,14 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 
 - The user's postal code stays in the browser. Its first three characters (FSA) are looked up in
   `extension/data/fsa.json` (postal area centres, from GeoNames, CC BY 4.0). The nearest store wins.
-- PC Express store lists include coordinates. A banner with no store within 25 km (Zehrs, for
-  London) is skipped.
+- A chain with no store within 25 km (`MAX_STORE_KM` in `lib/geo.js`) is skipped (Zehrs, for
+  London). PC Express store lists include coordinates.
 - Sobeys and FreshCo's store finder needs a token their pages generate, so the extension reads
   their public store pages (listed in their sitemaps), checking URLs named after the user's town
-  first. The chosen store is kept until the postal code moves to another area.
+  first, then every store page. That's 100+ requests where the chain has no stores, so the regional
+  Sobeys chains (FreshCo, Safeway, Thrifty Foods) carry `provinces`.
+- The chosen store is kept until the postal code moves to another area. "None within 25 km" is
+  kept too (`store: null` in `storeChoice`), and checked again after 30 days.
 
 ## Refresh schedule
 
@@ -112,6 +121,9 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 
 - Flyers, price history and store choices live in `chrome.storage.local`. Each store keeps one
   price per item per flyer week, for 12 weeks.
+- The app doesn't watch `chrome.storage.local`: its change events carry the old and new rows and
+  history, megabytes per store. The worker sets `rowsSaved` in session storage after each save,
+  and the app reloads on that.
 - The postal code, store on/off choices (`prefs`) and the grocery list (one `li:<hash>` key per
   item, so edits on two computers merge) live in `chrome.storage.sync` and follow the user's
   browser sync. Keys and merging are in `lib/sync.js`; design and limits (100 KB, 8 KB per item,
@@ -199,8 +211,8 @@ extension/
 - `just screenshot [term]`: `scripts/screenshot.mjs` starts the same browser headless (a throwaway profile,
   every outside host unresolvable), seeds `chrome.storage.local` with the sample items in the
   script, run through `buildRows`, and a sample postal code, searches, and saves
-  `docs/screenshot.png`. It drives the DevTools protocol with Node's built-in WebSocket; no
-  packages. Retake it when the app's look changes. The items are made up, not real prices.
+  `docs/screenshot.png`. It and `scripts/export-names.mjs` drive the browser with
+  `scripts/headless.mjs` (the DevTools protocol over Node's built-in WebSocket; no packages). Retake it when the app's look changes. The items are made up, not real prices.
 - `just store-images`: the same script with `--store` writes the Chrome Web Store images to
   `docs/store/` (three 1280x800 screenshots, the 440x280 promo tile and the padded 128x128 store icon). The listing text is in
   `docs/store-listing.md`.
@@ -231,7 +243,10 @@ extension/
      (messages only from, and posts only to, the extension's origin). A content script's own
      `fetch` isn't the page's in Firefox, so it uses `content.fetch` with `cloneInto(init)`.
   3. **Host permissions** are optional in Firefox MV3. The app shows an "Allow access" bar when
-     they're missing, and Update asks for them; `update()` logs and stops without them.
+     they're missing, and Update asks for them; `update()` skips each store whose site it can't
+     reach, so a release that adds a site doesn't stop the others. Chrome disables an updated
+     extension that asks for new hosts until the user accepts, so add sites in as few releases
+     as possible.
   - Tested 2026-12-10 in LibreWolf 161, London, ON: every store that works in Brave worked.
   - `just firefox` uses web-ext with Firefox. LibreWolf forces the remote debugger off
     (`librewolf.cfg`), so web-ext can't install there; the recipe sideloads a proxy file pointing

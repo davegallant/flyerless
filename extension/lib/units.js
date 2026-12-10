@@ -54,6 +54,23 @@ export function parseSize(text) {
   return null;
 }
 
+/**
+ * A store's size written the usual way: "6x93.0 ml" -> "6 x 93 mL", "1.89 l" -> "1.89 L".
+ * With `scale`, 1000 g or mL and up become kg or L and "un" becomes "ea" ("2000 G" -> "2 kg",
+ * "1 UN" -> "1 ea"). Anything else passes through.
+ * @param {string} size @param {boolean} [scale]
+ */
+export function formatSize(size, scale = false) {
+  const m = size.match(/^(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(g|kg|ml|l|ea|un)$/i);
+  if (!m || (!scale && /^un$/i.test(m[3]))) return size;
+  const [, pack, num, unit] = m;
+  let n = parseFloat(num);
+  let u = unit.toLowerCase();
+  if (scale && u === "g" && n >= 1000) { n /= 1000; u = "kg"; }
+  if (scale && u === "ml" && n >= 1000) { n /= 1000; u = "l"; }
+  return `${pack ? `${pack} x ` : ""}${+n.toFixed(3)} ${{ ml: "mL", l: "L", un: "ea" }[u] ?? u}`;
+}
+
 /** Returns {value, label} with label "/100g", "/100ml", "/100sheets", "/m" or "/ea", or null. */
 export function unitPrice(price, qty) {
   if (!qty || qty.amount <= 0 || !(price > 0)) return null;

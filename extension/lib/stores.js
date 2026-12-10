@@ -18,9 +18,10 @@ export const STORES = [
   { id: "independent", name: "Your Independent Grocer", kind: "pcexpress", banner: "independent", enabled: true },
   { id: "maxi", name: "Maxi", kind: "pcexpress", banner: "maxi", provinces: ["QC", "NB"], enabled: true },
   { id: "provigo", name: "Provigo", kind: "pcexpress", banner: "provigo", provinces: ["QC"], enabled: true },
-  { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", enabled: true },
+  // Finding the nearest store reads every store page when none is in town, so the regional
+  // Sobeys chains skip the provinces they have no stores in.
+  { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", provinces: ["ON", "MB", "SK", "AB", "BC"], enabled: true },
   { id: "sobeys", name: "Sobeys", kind: "sobeys", site: "sobeys", enabled: true },
-  // The nearest store is taken however far it is, so these western chains keep to their provinces.
   { id: "safeway", name: "Safeway", kind: "sobeys", site: "safeway", provinces: ["BC", "AB", "SK", "MB"], enabled: true },
   { id: "thrifty", name: "Thrifty Foods", kind: "sobeys", site: "thrifty", provinces: ["BC"], enabled: true },
   // Farm Boy's site answers ordinary requests; read directly, 10 s apart as it asks.

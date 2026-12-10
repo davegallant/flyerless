@@ -23,8 +23,11 @@ export function toggle(list, row, now = Date.now()) {
  * flyer's row when there is one (`ended` when not), and the total of the items not yet ticked
  * off, per store and overall; items sold by weight aren't in the totals, only counted.
  */
+const byListId = new WeakMap();
 export function groupList(list, rows) {
-  const current = new Map(rows.map((r) => [listId(r), r]));
+  // rows only change when flyers are fetched, so index them once per array
+  let current = byListId.get(rows);
+  if (!current) byListId.set(rows, (current = new Map(rows.map((r) => [listId(r), r]))));
   const stores = new Map();
   for (const e of list) {
     const row = current.get(e.id);

@@ -9,8 +9,14 @@ import { listFromSync, listWrites, prefsFrom, settingsFrom } from "./sync.js";
 /** @typedef {import("./types.js").Status} Status */
 
 /**
- * The store found near the postal code, kept until the code moves to another area.
- * @typedef {{ fsa: string, store: { id: string, name: string, region?: string } }} StoreChoice
+ * The store found near the postal code, kept until the code moves to another area. `store` is
+ * null when the chain had none within MAX_STORE_KM (`nearestKm` away, found at `checkedAt`).
+ * @typedef {{
+ *   fsa: string,
+ *   store: { id: string, name: string, region?: string } | null,
+ *   nearestKm?: number | null,
+ *   checkedAt?: number,
+ * }} StoreChoice
  */
 
 /**
@@ -28,7 +34,8 @@ import { listFromSync, listWrites, prefsFrom, settingsFrom } from "./sync.js";
 
 /**
  * chrome.storage.session, by key.
- * @typedef {{ status: Status, staleChecked: boolean }} Session
+ * `rowsSaved` is when the worker last saved a store's rows, which the app reloads on.
+ * @typedef {{ status: Status, staleChecked: boolean, rowsSaved: number }} Session
  */
 
 /**
@@ -56,6 +63,17 @@ export async function getLocals(keys) {
  */
 export async function getSession(key) {
   return /** @type {any} */ (await chrome.storage.session.get(key))[key];
+}
+
+/** @type {Map<string, Promise<any>>} */
+const files = new Map();
+/**
+ * A JSON file shipped with the extension ("data/fsa.json"), read once per page or worker.
+ * @param {string} path
+ */
+export function packaged(path) {
+  if (!files.has(path)) files.set(path, fetch(chrome.runtime.getURL(path)).then((r) => r.json()));
+  return /** @type {Promise<any>} */ (files.get(path));
 }
 
 /** The settings: the store definitions with the user's choices from sync. */

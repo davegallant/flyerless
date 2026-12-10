@@ -5,7 +5,11 @@
 // token their page scripts make, so stores are found from their public store pages instead.)
 // The Algolia keys are the public, search-only keys each site embeds in its own pages.
 
+import { MAX_STORE_KM, distanceKm } from "./geo.js";
+import { unescapeHtml } from "./metro.js";
+import { pause } from "./polite.js";
 import { localDay } from "./schedule.js";
+import { formatSize as format } from "./units.js";
 
 export const SOBEYS_SITES = {
   sobeys: { origin: "https://www.sobeys.com", algoliaKey: "fe555974f588b3e76ad0f1c548113b22" },
@@ -17,7 +21,8 @@ export const SOBEYS_SITES = {
  * `fetch` makes requests from a page on the site (see offscreen.js), where its search index
  * answers them as it does for the site's own pages.
  * Returns { store: { id, name }, hits }: every product with a promotion running now at the
- * store (the flyer, and a bit more).
+ * store (the flyer, and a bit more). If the nearest store is farther than MAX_STORE_KM,
+ * returns { store: null, nearestKm }.
  *
  * The store is `known` if given; otherwise the one nearest `point`, found from the site's
  * public store pages (listed in its stores sitemap, each with its number and coordinates).
@@ -33,23 +38,20 @@ export async function fetchSobeysFlyer(algoliaKey, point, words, known, fetch) {
   if (!store) {
     const sitemap = await (await fetch("/sitemap/stores/sitemap.xml")).text();
     const pages = [...sitemap.matchAll(/<loc>([^<]*\/stores\/[^<]*)<\/loc>/g)].map((m) => new URL(m[1]).pathname);
-    const rad = Math.PI / 180;
-    const km = (a, b) => 6371 * 2 * Math.asin(Math.sqrt(Math.sin(((b[0] - a[0]) * rad) / 2) ** 2 +
-      Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin(((b[1] - a[1]) * rad) / 2) ** 2));
-    const decode = (t) => new DOMParser().parseFromString(t, "text/html").documentElement.textContent;
     // read store pages a few at a time; each has the store number and coordinates
     const nearest = async (paths) => {
       /** @type {{ id: string, name: string, km: number } | null} */
       let best = null;
       for (let i = 0; i < paths.length; i += 6) {
+        if (i) await pause(500); // as between Metro's pages
         const htmls = await Promise.all(paths.slice(i, i + 6).map(async (p) => (await fetch(p)).text()));
         for (const html of htmls) {
           const id = html.match(/set_preferred_store_number=(\d+)/)?.[1];
           const lat = parseFloat(html.match(/"latitude":"?(-?[\d.]+)/)?.[1]);
           const lng = parseFloat(html.match(/"longitude":"?(-?[\d.]+)/)?.[1]);
           if (!id || Number.isNaN(lat) || Number.isNaN(lng)) continue;
-          const name = decode(html.match(/<title>([^<|]*)/)?.[1] ?? id).replace(/^Visit\s+|\s+Store$/g, "").trim();
-          const d = km(point, [lat, lng]);
+          const name = unescapeHtml(html.match(/<title>([^<|]*)/)?.[1] ?? id).replace(/^Visit\s+|\s+Store$/g, "").trim();
+          const d = distanceKm(point, [lat, lng]);
           if (!best || d < best.km) best = { id, name, km: d };
         }
       }
@@ -57,8 +59,9 @@ export async function fetchSobeysFlyer(algoliaKey, point, words, known, fetch) {
     };
     // pages named after the town first; if none is close, every store page
     let best = await nearest(pages.filter((p) => words.some((w) => p.includes(w))));
-    if (!best || best.km > 25) best = await nearest(pages);
+    if (!best || best.km > MAX_STORE_KM) best = await nearest(pages);
     if (!best) throw new Error("couldn't find a store near that postal code");
+    if (best.km > MAX_STORE_KM) return { store: null, nearestKm: Math.round(best.km) };
     store = { id: best.id, name: best.name };
   }
   const now = Math.floor(Date.now() / 1000);
@@ -79,19 +82,7 @@ export async function fetchSobeysFlyer(algoliaKey, point, words, known, fetch) {
 
 // Sobeys writes sizes as "2000 G", "1890 ML", "12 x 100 G", "1 EA"; show them the usual way:
 // "2 kg", "1.89 L", "12 x 100 g", "1 ea". Anything else passes through.
-export function formatSize(size) {
-  const m = size.match(/^(\d+\s*x\s*)?(\d+(?:\.\d+)?)\s*(G|KG|ML|L|EA|UN)$/i);
-  if (!m) return size;
-  const [, pack = "", num, unit] = m;
-  let n = parseFloat(num);
-  let u = unit.toLowerCase();
-  if (u === "g" && n >= 1000) { n /= 1000; u = "kg"; }
-  if (u === "ml" && n >= 1000) { n /= 1000; u = "L"; }
-  if (u === "ml") u = "mL";
-  if (u === "l") u = "L";
-  if (u === "un") u = "ea";
-  return `${pack.replace(/\s*x\s*/i, " x ")}${+n.toFixed(3)} ${u}`;
-}
+export const formatSize = (/** @type {string} */ size) => format(size, true);
 
 // The size at the end of a product name, as on the label: "... 12 x 341 ml (cans)".
 const NAME_SIZE = /(?:(\d+)\s*x\s*)?(\d+(?:\.\d+)?)\s*(g|kg|ml|l)(?:\s*\([^)]*\))?$/i;
