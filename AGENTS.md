@@ -88,6 +88,13 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 - Every morning, a store with a sale that ended since its last fetch is fetched again, because some
   sales end mid-week.
 
+- A store's API can answer with a near-empty flyer for hours after the switch (PC Express on
+  2026-12-10: No Frills 1 item, Loblaws 4, Superstore 855, where the week before had ~1,400,
+  ~1,900 and ~2,200). In the
+  first two days of the week, a flyer under half of last week's item count (from the price
+  history; 50+ items last week) isn't saved: the earlier data stays, the log says the new flyer
+  isn't out yet, and a `retry` alarm tries again in an hour. A near-empty flyer already saved
+  this week counts as stale too. `flyerNotOut()` in `lib/catalog.js`.
 ## Sale end dates
 
 - Sobeys and FreshCo give each promotion's end date. The Loblaw banners give each deal's last day.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildRows, deals, pruneHistory, search } from "../lib/catalog.js";
+import { buildRows, deals, flyerNotOut, lastWeekCount, pruneHistory, search } from "../lib/catalog.js";
 import { lastPage, pageUrl, parsePage, unescapeHtml } from "../lib/metro.js";
 
 const SAMPLE = readFileSync(new URL("./metro-sample.html", import.meta.url), "utf8");
@@ -77,4 +77,19 @@ test("search ignores case, accents and plurals", () => {
   assert.deepEqual(names("tomatoes"), ["Roma Tomato"]);
   assert.deepEqual(names("strawberries"), ["Strawberry Jam"]);
   assert.deepEqual(names("ben jerry"), ["Ben & Jerry's Ice Cream"]);
+});
+
+test("a flyer far smaller than last week's looks unpublished, only early in the week", () => {
+  const week = 20797;
+  const history = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`item ${i}`, { w: week - 7, p: [1] }]));
+  history["kept"] = { w: week, p: [1] }; // already priced this week: not last week's count
+  assert.equal(lastWeekCount(history, week), 1000);
+  const early = new Date(2026, 11, 10, 9); // Thursday 9 a.m., 3 hours after the switch
+  assert.equal(flyerNotOut(1, history, week, early), true);
+  assert.equal(flyerNotOut(499, history, week, early), true);
+  assert.equal(flyerNotOut(500, history, week, early), false); // half of last week's: fine
+  assert.equal(flyerNotOut(0, {}, week, early), false); // nothing to compare with
+  const small = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`item ${i}`, { w: week - 7, p: [1] }]));
+  assert.equal(flyerNotOut(1, small, week, early), false); // too small a flyer to judge
+  assert.equal(flyerNotOut(1, history, week, new Date(2026, 11, 12, 7)), false); // two days on: take what comes
 });

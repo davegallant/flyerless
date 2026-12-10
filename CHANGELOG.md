@@ -6,6 +6,8 @@
   browser's sync. Each list item syncs on its own, so changes made on two computers both stay.
   In Brave, turn on Extensions in Sync settings. Settings and the list from 0.1.0 move over on
   their own.
+- When a store's new flyer comes back nearly empty on Thursday (it isn't out yet), the earlier
+  one is kept and the store is tried again every hour, instead of showing a few items all week.
 
 ## 0.1.0 - 2026-12-10
 
