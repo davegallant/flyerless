@@ -8,7 +8,8 @@ import { FARMBOY_DELAY_MS, parseFarmBoyPage, parseStoreMenu, specialsEnd, specia
 import { flyerWeekEnd, hasEnded, isStale, lastFlyerStart, localDay, nextFlyerStart } from "./lib/schedule.js";
 import { MAX_STORE_KM, PCX_BANNERS, parsePcxTiles } from "./lib/pcexpress.js";
 import { SOBEYS_SITES, parseSobeysHits } from "./lib/sobeys.js";
-import { getLocal, getLocals, getSession } from "./lib/storage.js";
+import { getLocal, getLocals, getSession, getSettings } from "./lib/storage.js";
+import { migration } from "./lib/sync.js";
 import { FLIPP_AT_ONCE, FLIPP_DELAY_MS, flyerItemIds, flyerUrl, flyersUrl, itemUrl, parseFlippItem, pickFlyer, uniqueItems } from "./lib/flipp.js";
 import { pause, politeFetch } from "./lib/polite.js";
 import { runJob } from "./frames.js";
@@ -23,27 +24,6 @@ import { runJob } from "./frames.js";
 const PAGES_AT_ONCE = 4;
 const PAGE_DELAY_MS = 500;
 const MAX_PAGES = 200;
-
-/** @type {Settings & { stores: Store[] }} */
-export const DEFAULT_SETTINGS = {
-  stores: [
-    // These sites pick the flyer by cookie, not distance, so they're limited to their provinces.
-    { id: "metro", name: "Metro", kind: "metro", site: "metro", provinces: ["ON", "QC"], enabled: true },
-    { id: "foodbasics", name: "Food Basics", kind: "metro", site: "foodbasics", provinces: ["ON"], enabled: true },
-    { id: "superc", name: "Super C", kind: "metro", site: "superc", provinces: ["QC"], enabled: true },
-    // Akamai blocks scripted requests to these sites' pages; they're read from their APIs.
-    { id: "nofrills", name: "No Frills", kind: "pcexpress", banner: "nofrills", enabled: true },
-    { id: "superstore", name: "Superstore", kind: "pcexpress", banner: "superstore", enabled: true },
-    { id: "loblaws", name: "Loblaws", kind: "pcexpress", banner: "loblaw", enabled: true },
-    { id: "zehrs", name: "Zehrs", kind: "pcexpress", banner: "zehrs", enabled: true },
-    { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", enabled: true },
-    { id: "sobeys", name: "Sobeys", kind: "sobeys", site: "sobeys", enabled: true },
-    // Farm Boy's site answers ordinary requests; read directly, 10 s apart as it asks.
-    { id: "farmboy", name: "Farm Boy", kind: "farmboy", enabled: true },
-    // walmart.ca answers scripts with a CAPTCHA; its flyer comes from Flipp's app API.
-    { id: "walmart", name: "Walmart", kind: "flipp", merchant: "Walmart", enabled: true },
-  ],
-};
 
 // Stores update in parallel, so storage that's read, changed and written back (status,
 // price history, store choices) goes through a lock: one change at a time, in order.
@@ -60,17 +40,6 @@ function lock() {
 const statusLock = lock();
 const historyLock = lock();
 const choiceLock = lock();
-
-// Stored settings hold the postal code and each store's on/off choice; store definitions
-// always come from the code.
-/** @returns {Promise<Settings>} */
-async function getSettings() {
-  const settings = await getLocal("settings");
-  const merged = { ...DEFAULT_SETTINGS, ...settings };
-  const enabled = Object.fromEntries((settings?.stores ?? []).map((s) => [s.id, s.enabled]));
-  merged.stores = DEFAULT_SETTINGS.stores.map((s) => ({ ...s, enabled: enabled[s.id] ?? s.enabled }));
-  return merged;
-}
 
 /** A change to the status; `log` adds a line, `finished` marks a store done. */
 /** @param {Omit<Status, "log"> & { log?: string, finished?: string }} patch */
@@ -387,15 +356,30 @@ chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runti
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   // a new install opens the app, which asks for the postal code (and, in Firefox, site access)
   if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("app.html") });
-  // keep the user's on/off choices and postal code; refresh store definitions
-  const { stores, postalCode } = await getSettings();
-  await chrome.storage.local.set({ settings: { stores, postalCode } });
   chrome.alarms.clear("weekly"); // the old every-7-days timer
   chrome.storage.local.remove("history"); // the old all-stores history, replaced by history:<store>
   // page text saved by the old "Capture this flyer", which had no parser
   chrome.storage.local.remove((await chrome.storage.local.getKeys()).filter((k) => k.startsWith("capture:")));
   scheduleRefresh();
 });
+
+// Settings and the list moved from local storage to sync (see lib/sync.js). Checked each time
+// the worker starts, not only on update, so a move that failed is tried again; with nothing
+// local left it does nothing. Only what's here is written: a new computer with nothing local
+// writes nothing, and gets its choices and list from sync when they arrive. If sync refuses
+// (the list is over its quota), the local copy stays, and settings are read from it meanwhile.
+async function moveToSync() {
+  const local = await getLocals(["settings", "list"]);
+  if (!local.settings && !local.list) return;
+  try {
+    const set = migration(local, await chrome.storage.sync.get(null));
+    if (Object.keys(set).length) await chrome.storage.sync.set(set);
+    await chrome.storage.local.remove(["settings", "list"]);
+  } catch (err) {
+    await setStatus({ log: `couldn't move settings and list to sync: ${/** @type {Error} */ (err).message}` });
+  }
+}
+moveToSync();
 
 // Flyers switch on Thursday mornings: refresh then, and when the browser starts, every
 // enabled store whose data predates the latest switch (a missed alarm, a failed fetch).

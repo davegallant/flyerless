@@ -2,7 +2,8 @@ import { byUnitPrice, deals, headStats, isBestMatch, search } from "./lib/catalo
 import { groupList, listId, listText, toggle } from "./lib/list.js";
 import { formatPostal, postalProblem, province } from "./lib/geo.js";
 import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
-import { getLocal, getSession } from "./lib/storage.js";
+import { getList, getSession, getSettings, saveList, saveSettings } from "./lib/storage.js";
+import { LIST_PREFIX } from "./lib/sync.js";
 
 /** @typedef {import("./lib/types.js").Row} Row */
 /** @typedef {import("./lib/types.js").ListEntry} ListEntry */
@@ -50,13 +51,13 @@ const money = (n) => "$" + n.toFixed(2);
 // --- data ---------------------------------------------------------------------------
 
 async function loadData() {
-  // rows, settings and the list only: price history is large and only the worker needs it
-  const keys = (await chrome.storage.local.getKeys()).filter((k) => k.startsWith("rows:") || k === "settings" || k === "list");
-  const all = /** @type {Partial<import("./lib/storage.js").Local>} */ (await chrome.storage.local.get(/** @type {any} */ (keys)));
-  const sets = /** @type {import("./lib/types.js").SavedRows[]} */ (Object.entries(all).filter(([k]) => k.startsWith("rows:")).map(([, v]) => v));
+  // the rows only: price history is large and only the worker needs it
+  const keys = (await chrome.storage.local.getKeys()).filter((k) => k.startsWith("rows:"));
+  const [all, settings, list] = await Promise.all([chrome.storage.local.get(keys), getSettings(), getList()]);
+  const sets = /** @type {import("./lib/types.js").SavedRows[]} */ (Object.values(all));
   state.rows = sets.flatMap((s) => s.rows);
-  state.settings = /** @type {Settings | undefined} */ (all.settings);
-  state.list = /** @type {ListEntry[] | undefined} */ (all.list) ?? [];
+  state.settings = settings;
+  state.list = list;
   const newest = sets.map((s) => s.ingestedAt).sort().at(-1) ?? "";
   $("subtitle").textContent = state.rows.length
     ? `· ${state.rows.length.toLocaleString()} items · updated ${new Date(newest).toLocaleDateString()}` : "";
@@ -184,7 +185,25 @@ function clipButton(r, i) {
   return `<button class="clip" data-clip="${i}" aria-pressed="${on}" title="${on ? "On your list (click to remove)" : "Add to your list"}" aria-label="${on ? "Remove from list" : "Add to list"}">${on ? "✓" : "+"}</button>`;
 }
 
-const saveList = (list) => chrome.storage.local.set({ list });
+// The list changes on the page at once, then in sync storage for every computer.
+async function setList(/** @type {ListEntry[]} */ next) {
+  const before = state.list;
+  showList(next);
+  try {
+    await saveList(before, next);
+  } catch (err) {
+    showList(await getList());
+    const msg = /** @type {Error} */ (err).message;
+    alert(/quota/i.test(msg) ? "Your list is full: browser sync holds about 200 items. Remove ticked items to make room." : `Couldn't save the list: ${msg}`);
+  }
+}
+
+function showList(/** @type {ListEntry[]} */ list) {
+  if (JSON.stringify(list) === JSON.stringify(state.list)) return;
+  state.list = list;
+  renderList();
+  render(); // the clip buttons
+}
 
 // "$8.88", "$8.88 + 1 by weight", "1 by weight"
 const listSum = (total, weighed) => [total || !weighed ? money(total) : "", weighed ? `${weighed} by weight` : ""].filter(Boolean).join(" + ");
@@ -224,15 +243,15 @@ $("results").addEventListener("click", (e) => {
   const b = e.target.closest(".clip");
   if (!b) return;
   const row = state.shown[+b.dataset.clip];
-  if (row) saveList(toggle(state.list, row));
+  if (row) setList(toggle(state.list, row));
 });
 $("listBody").addEventListener("change", (e) => {
   const id = e.target.dataset.done;
-  if (id) saveList(state.list.map((x) => (x.id === id ? { ...x, done: e.target.checked } : x)));
+  if (id) setList(state.list.map((x) => (x.id === id ? { ...x, done: e.target.checked } : x)));
 });
 $("listBody").addEventListener("click", (e) => {
   const id = e.target.closest("[data-remove]")?.dataset.remove;
-  if (id) saveList(state.list.filter((x) => x.id !== id));
+  if (id) setList(state.list.filter((x) => x.id !== id));
 });
 $("openList").addEventListener("click", () => $("listDialog").showModal());
 $("closeList").addEventListener("click", () => $("listDialog").close());
@@ -242,8 +261,8 @@ $("copyList").addEventListener("click", async () => {
   $("copyList").textContent = "Copied";
   setTimeout(() => { $("copyList").textContent = "Copy as text"; }, 1500);
 });
-$("clearDone").addEventListener("click", () => saveList(state.list.filter((x) => !x.done)));
-$("clearList").addEventListener("click", () => { if (confirm("Clear the whole list?")) saveList([]); });
+$("clearDone").addEventListener("click", () => setList(state.list.filter((x) => !x.done)));
+$("clearList").addEventListener("click", () => { if (confirm("Clear the whole list?")) setList([]); });
 
 // --- settings, status, export --------------------------------------------------------
 
@@ -284,7 +303,7 @@ async function showStatus() {
 }
 
 async function exportJson() {
-  const all = await chrome.storage.local.get(null);
+  const all = { ...(await chrome.storage.local.get(null)), sync: await chrome.storage.sync.get(null) };
   const blob = new Blob([JSON.stringify(all, null, 1)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `flyerless-${new Date().toISOString().slice(0, 10)}.json` });
   a.click();
@@ -310,8 +329,8 @@ $("storeChips").addEventListener("click", (e) => {
 });
 $("storeSettings").addEventListener("change", async (e) => {
   const i = e.target.dataset?.i; if (i === undefined || !state.settings) return;
-  state.settings.stores[i].enabled = e.target.checked;
-  await chrome.storage.local.set({ settings: state.settings });
+  const { id } = state.settings.stores[i];
+  await saveSettings((s) => { for (const x of s.stores) if (x.id === id) x.enabled = e.target.checked; });
 });
 // Postal code: checked when it's entered, saved only when valid, with a ✓ once saved.
 /** @type {Record<string, unknown> | null} */
@@ -326,17 +345,17 @@ $("postal").addEventListener("input", () => showPostal(""));
 $("postal").addEventListener("change", async (e) => {
   const postal = formatPostal(e.target.value);
   e.target.value = postal;
-  const settings = await getLocal("settings");
+  const had = (await getSettings()).postalCode;
   if (!postal) {
-    await chrome.storage.local.set({ settings: { ...settings, postalCode: undefined } });
+    await saveSettings((s) => { delete s.postalCode; });
     return showPostal("");
   }
   fsaTable ??= await (await fetch(chrome.runtime.getURL("data/fsa.json"))).json();
   const problem = postalProblem(postal, fsaTable ?? undefined);
   if (problem) return showPostal("", problem);
-  await chrome.storage.local.set({ settings: { ...settings, postalCode: postal } });
+  await saveSettings((s) => { s.postalCode = postal; });
   showPostal("saved");
-  if (!settings?.postalCode) firstFetch();
+  if (!had) firstFetch();
 });
 // every flyer depends on where you are: without a postal code, ask for one instead
 function askForPostal() {
@@ -358,8 +377,8 @@ $("grantAccess").addEventListener("click", async () => {
 // First run: once there's a postal code and site access, fetch the flyers without waiting for
 // Update. Only while nothing has been fetched; after that, changes wait for Update.
 async function firstFetch() {
-  const settings = await getLocal("settings");
-  if (state.rows.length || !settings?.postalCode || !(await chrome.permissions.contains(SITES))) return;
+  const settings = await getSettings();
+  if (state.rows.length || !settings.postalCode || !(await chrome.permissions.contains(SITES))) return;
   chrome.runtime.sendMessage({ type: "update" });
 }
 chrome.permissions.onAdded.addListener(checkAccess);
@@ -376,9 +395,9 @@ $("settings").addEventListener("click", (e) => { if (e.target === $("settings"))
 $("export").addEventListener("click", exportJson);
 $("clear").addEventListener("click", () => { $("clearConfirm").hidden = false; });
 $("clearYes").addEventListener("click", async () => {
-  const settings = await getLocal("settings");
+  // the settings stay; the list goes from every computer
   await chrome.storage.local.clear();
-  await chrome.storage.local.set({ settings });
+  await chrome.storage.sync.remove(Object.keys(await chrome.storage.sync.get(null)).filter((k) => k.startsWith(LIST_PREFIX)));
   $("clearConfirm").hidden = true;
 });
 document.addEventListener("keydown", (e) => {
@@ -387,13 +406,12 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { $("q").value = ""; state.sort = null; state.dir = "asc"; refresh(); }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
+  const keys = Object.keys(changes);
   if (area === "session") showStatus();
-  else if (Object.keys(changes).length === 1 && changes.list) {
-    state.list = /** @type {ListEntry[] | undefined} */ (changes.list.newValue) ?? [];
-    renderList();
-    render(); // the clip buttons
-  }
-  else if (Object.keys(changes).some((k) => k.startsWith("rows:") || k === "settings")) loadData();
+  // from this page, or another computer through sync
+  else if (area === "sync" && keys.includes("prefs")) loadData();
+  else if (area === "sync" && keys.some((k) => k.startsWith(LIST_PREFIX))) getList().then(showList);
+  else if (area === "local" && keys.some((k) => k.startsWith("rows:"))) loadData();
 });
 
 // first run: ask for the postal code, which most stores need

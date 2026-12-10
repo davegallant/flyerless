@@ -97,11 +97,17 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 
 ## Storage
 
-- All data lives in `chrome.storage.local`. Each store keeps one price per item per flyer week, for
-  12 weeks.
-- Typed storage reads are in `lib/storage.js`; shared shapes are in `lib/types.js`.
-- Syncing settings and the grocery list across devices (`chrome.storage.sync`) is planned but
-  parked until the Chrome Web Store listing is live: see `docs/plans/sync/README.md`.
+- Flyers, price history and store choices live in `chrome.storage.local`. Each store keeps one
+  price per item per flyer week, for 12 weeks.
+- The postal code, store on/off choices (`prefs`) and the grocery list (one `li:<hash>` key per
+  item, so edits on two computers merge) live in `chrome.storage.sync` and follow the user's
+  browser sync. Keys and merging are in `lib/sync.js`; design and limits (100 KB, 8 KB per item,
+  Brave needs Extensions sync on) in `docs/plans/sync/README.md`. Store definitions come from
+  `lib/stores.js`, never from storage.
+- 0.1.0 kept settings and the list in local storage. The worker moves them to sync each time it
+  starts (`moveToSync`); until then `getSettings()` reads the local copy.
+- Typed storage reads and the settings and list helpers are in `lib/storage.js`; shared shapes
+  are in `lib/types.js`.
 
 ## Unit price parsing
 
@@ -159,7 +165,8 @@ extension/
   content/relay.js  makes those requests from inside the site's frame
   app.html/.js/.css the app page
   lib/              parsers and logic, no browser APIs: metro, pcexpress, sobeys, flipp,
-                    farmboy, units, validate, catalog, list, geo, schedule, polite;
+                    farmboy, units, validate, catalog, list, geo, schedule, polite,
+                    stores, sync;
                     plus types.js and storage.js
   data/             fsa.json, farmboy-stores.json
   scripts/          farmboy-stores.mjs

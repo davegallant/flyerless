@@ -1,5 +1,7 @@
 // Typed reads from chrome.storage: what each key holds. chrome.storage itself types every
-// value as unknown.
+// value as unknown. Settings and the grocery list are in sync storage (see sync.js).
+
+import { listFromSync, listWrites, prefsFrom, settingsFrom } from "./sync.js";
 
 /** @typedef {import("./types.js").Settings} Settings */
 /** @typedef {import("./types.js").SavedRows} SavedRows */
@@ -12,7 +14,8 @@
  */
 
 /**
- * chrome.storage.local, by key.
+ * chrome.storage.local, by key. `settings` and `list` are where 0.1.0 kept the settings and
+ * list, read once to move them to sync.
  * @typedef {{
  *   settings: Settings,
  *   storeChoice: Record<string, StoreChoice>,
@@ -53,4 +56,32 @@ export async function getLocals(keys) {
  */
 export async function getSession(key) {
   return /** @type {any} */ (await chrome.storage.session.get(key))[key];
+}
+
+/** The settings: the store definitions with the user's choices from sync. */
+export async function getSettings() {
+  const { prefs } = await chrome.storage.sync.get("prefs");
+  if (prefs) return settingsFrom(/** @type {import("./sync.js").Prefs} */ (prefs));
+  // not moved to sync yet (onInstalled does it)
+  const old = await getLocal("settings");
+  return settingsFrom(old ? prefsFrom(old) : undefined);
+}
+
+/** Saves a change to the settings. */
+export async function saveSettings(/** @type {(s: Settings) => void} */ change) {
+  const settings = await getSettings();
+  change(settings);
+  await chrome.storage.sync.set({ prefs: prefsFrom(settings) });
+}
+
+/** The grocery list, in the order it was clipped. */
+export async function getList() {
+  return listFromSync(await chrome.storage.sync.get(null));
+}
+
+/** Saves the list `after`, writing only the items that differ from `before`. */
+export async function saveList(/** @type {ListEntry[]} */ before, /** @type {ListEntry[]} */ after) {
+  const { set, remove } = listWrites(before, after);
+  if (remove.length) await chrome.storage.sync.remove(remove);
+  if (Object.keys(set).length) await chrome.storage.sync.set(set);
 }

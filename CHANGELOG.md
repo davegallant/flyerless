@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Your postal code, store choices and grocery list sync to your other computers through the
+  browser's sync. Each list item syncs on its own, so changes made on two computers both stay.
+  In Brave, turn on Extensions in Sync settings. Settings and the list from 0.1.0 move over on
+  their own.
+
 ## 0.1.0 - 2026-12-10
 
 First store release.

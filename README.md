@@ -73,7 +73,10 @@ $5.99.
 
 ## Your data
 
-- Everything is stored in your browser (`chrome.storage.local`). Nothing is sent to a server.
+- Everything is stored in your browser. Nothing is sent to a server of ours.
+- Your postal code, store choices and grocery list follow you to your other computers through your
+  browser's own sync, if it's on. In Brave, turn on **Extensions** in Sync settings on each
+  computer. Flyers and price history stay on each computer, which fetches its own.
 - Your postal code stays in the browser. It's used only to find your nearest store.
 - **Export JSON** in the settings saves a copy of your data.
 - Details are in the [privacy policy](PRIVACY.md).

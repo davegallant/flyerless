@@ -1,0 +1,21 @@
+// The stores Flyerless reads. Their definitions always come from here; storage keeps only the
+// user's on/off choice for each (see lib/sync.js). No browser APIs here.
+
+/** @type {import("./types.js").Store[]} */
+export const STORES = [
+  // These sites pick the flyer by cookie, not distance, so they're limited to their provinces.
+  { id: "metro", name: "Metro", kind: "metro", site: "metro", provinces: ["ON", "QC"], enabled: true },
+  { id: "foodbasics", name: "Food Basics", kind: "metro", site: "foodbasics", provinces: ["ON"], enabled: true },
+  { id: "superc", name: "Super C", kind: "metro", site: "superc", provinces: ["QC"], enabled: true },
+  // Akamai blocks scripted requests to these sites' pages; they're read from their APIs.
+  { id: "nofrills", name: "No Frills", kind: "pcexpress", banner: "nofrills", enabled: true },
+  { id: "superstore", name: "Superstore", kind: "pcexpress", banner: "superstore", enabled: true },
+  { id: "loblaws", name: "Loblaws", kind: "pcexpress", banner: "loblaw", enabled: true },
+  { id: "zehrs", name: "Zehrs", kind: "pcexpress", banner: "zehrs", enabled: true },
+  { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", enabled: true },
+  { id: "sobeys", name: "Sobeys", kind: "sobeys", site: "sobeys", enabled: true },
+  // Farm Boy's site answers ordinary requests; read directly, 10 s apart as it asks.
+  { id: "farmboy", name: "Farm Boy", kind: "farmboy", enabled: true },
+  // walmart.ca answers scripts with a CAPTCHA; its flyer comes from Flipp's app API.
+  { id: "walmart", name: "Walmart", kind: "flipp", merchant: "Walmart", enabled: true },
+];
