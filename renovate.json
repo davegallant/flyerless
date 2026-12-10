@@ -4,6 +4,7 @@
     "after 5pm on friday"
   ],
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
   ]
 }

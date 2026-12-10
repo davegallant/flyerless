@@ -50,10 +50,10 @@ jobs:
     needs: credentials
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26
           cache: npm
@@ -68,7 +68,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: extension-package
           path: web-ext-artifacts/*.zip
@@ -79,7 +79,7 @@ jobs:
     if: needs.credentials.outputs.chrome == 'true' && vars.CHROME_PUBLISH_PAUSED != 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-package
           path: dist
@@ -140,7 +140,7 @@ jobs:
     if: needs.credentials.outputs.firefox == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-package
           path: dist
@@ -151,7 +151,7 @@ jobs:
           test -n "$PACKAGE"
           echo "target=$PACKAGE" >> "$GITHUB_OUTPUT"
       - name: Submit to Firefox Add-ons
-        uses: kewisch/action-web-ext@v2
+        uses: kewisch/action-web-ext@84a13bb9e1b6108c43788ba091c41ca1dba6ad45 # v2
         with:
           cmd: sign
           source: ${{ steps.firefox-package.outputs.target }}
@@ -171,10 +171,10 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ inputs.tag || github.ref_name }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ inputs.tag || github.ref }}
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: extension-package
           path: dist
