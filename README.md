@@ -6,7 +6,8 @@ price, so you can see which deal is really cheapest.
 
 <img src="docs/screenshot.png" width="800" alt="Flyerless searching for coffee: results from seven stores, cheapest per 100 g first">
 
-It's a Chrome/Brave extension. There's no server and no account; everything stays in your browser.
+It's a browser extension for Chrome and Firefox. There's no server and no account; everything
+stays in your browser.
 
 **Stores:** Metro, Food Basics, Super C, Maxi, Provigo, No Frills, Real Canadian Superstore,
 Loblaws, Zehrs, Your Independent Grocer, Atlantic Superstore, Dominion, Sobeys, FreshCo, Safeway,
@@ -14,31 +15,34 @@ Thrifty Foods, Farm Boy and Walmart. You get the ones near your postal code.
 
 ## Install
 
-- **Chrome and Brave:** [Flyerless on the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
-- **Firefox and LibreWolf:** [Flyerless on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/flyerless/)
+- **Chrome:** [Flyerless on the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
+- **Firefox:** [Flyerless on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/flyerless/)
   (in review; the link works once Mozilla approves it).
 
 Both update themselves.
 
 ### From source
 
-To run the latest code, load it from a copy of this repository:
+To run the latest code, load it from a copy of this repository. Clone it first:
+`git clone https://github.com/davegallant/flyerless`.
 
-1. Clone the repository: `git clone https://github.com/davegallant/flyerless`.
-2. Open `brave://extensions` (in Chrome, `chrome://extensions`).
-3. Turn on **Developer mode** (top right).
-4. Click **Load unpacked** and choose the `extension/` folder inside the clone. On macOS, in the
+**Chrome:**
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `extension/` folder inside the clone. On macOS, in the
    file dialog, `Cmd+Shift+G` lets you paste the path.
-5. Pin Flyerless from the puzzle-piece menu, and click it to open the app.
+3. Pin Flyerless from the puzzle-piece menu, and click it to open the app.
 
 The extension runs from that folder. After a `git pull`, click the reload arrow on its card in
-`brave://extensions`.
+`chrome://extensions`.
 
-**Just trying it out?** Run `just chrome` instead. This starts Brave (or Chromium, or Chrome, if
-Brave isn't installed) with the extension loaded from this folder, and opens the app. It uses a
-separate profile, such as `.brave-profile/`, so your own profile is untouched. Set `BROWSER_BIN` to
-pick a browser. Recent Google Chrome versions may refuse to load the extension this way; use
-the steps above for Chrome.
+**Firefox:** open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and
+choose `extension/manifest.json`. Firefox removes it when it closes.
+
+**Just trying it out?** `just chrome` and `just firefox` start the browser with the extension
+loaded from this folder, in a separate profile, and open the app. Your own profile is untouched.
+`just chrome` needs a Chromium-based browser (set `BROWSER_BIN` to pick one); recent Chrome
+versions may refuse to load the extension this way, so use the steps above there.
 
 ## First run
 
@@ -79,8 +83,8 @@ $5.99.
 
 - Everything is stored in your browser. Nothing is sent to a server of ours.
 - Your postal code, store choices and grocery list follow you to your other computers through your
-  browser's own sync, if it's on. In Brave, turn on **Extensions** in Sync settings on each
-  computer. Flyers and price history stay on each computer, which fetches its own.
+  browser's own sync, if it's on. Flyers and price history stay on each computer, which fetches
+  its own.
 - Your postal code stays in the browser. It's used only to find your nearest store.
 - **Export JSON** in the settings saves a copy of your data.
 - Details are in the [privacy policy](PRIVACY.md).
@@ -126,10 +130,9 @@ Types are checked with TypeScript (`tsc`) using JSDoc comments; this only reads 
 - `just build` makes the store package, `web-ext-artifacts/flyerless-<version>.zip`.
 - `just screenshot` retakes `docs/screenshot.png` with sample items in a headless browser. Pass a
   search term to show a different search: `just screenshot butter`.
-- After changing code, re-run `just chrome`, or reload the extension in `brave://extensions`.
+- After changing code, re-run `just chrome`, or reload the extension in `chrome://extensions`.
   Restarting the browser can keep running the old service worker.
-- `just firefox` runs it in Firefox (a temporary profile that reloads on edits) or, if Firefox
-  isn't installed, LibreWolf (`.librewolf-profile`; re-run after edits).
+- `just firefox` runs it in Firefox in a temporary profile that reloads on edits.
 
 ## Releasing
 
@@ -161,7 +164,7 @@ keeps a copy in `~/.config/extension-publishing.env`. The **Check store credenti
   the store you've picked on their websites, or a default store.
 - **Firefox 143 or later.** Firefox asks before an extension can read other sites: press
   **Allow access** in the app the first time.
-- **Desktop only.** Mobile Brave and Chrome don't run extensions.
+- **Desktop only.** Chrome on mobile doesn't run extensions, and Firefox for Android is untested.
 - **Search is plain text** on brand and name, ignoring accents, capitals and plurals. "peanut
   butter" also finds peanut butter cookies. There are no synonyms or categories.
 - **Unit prices compare within one unit type.** Per 100 g, per 100 mL and per item are listed
