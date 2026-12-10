@@ -97,6 +97,8 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
 - All data lives in `chrome.storage.local`. Each store keeps one price per item per flyer week, for
   12 weeks.
 - Typed storage reads are in `lib/storage.js`; shared shapes are in `lib/types.js`.
+- Syncing settings and the grocery list across devices (`chrome.storage.sync`) is planned but
+  parked until the Chrome Web Store listing is live: see `docs/plans/sync/README.md`.
 
 ## Unit price parsing
 
