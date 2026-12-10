@@ -6,27 +6,17 @@
 //   node scripts/screenshot.mjs [search term]   docs/screenshot.png, searching for the term
 //   node scripts/screenshot.mjs --store         docs/store/: 1280x800 screenshots, 440x280 tile
 //
-// BROWSER_BIN picks the browser (see scripts/browser.sh). Drives it over the DevTools protocol
-// with Node's built-in WebSocket: no packages.
-import { execFileSync, spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+// BROWSER_BIN picks the browser (see scripts/browser.sh); scripts/headless.mjs drives it.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { buildRows } from "../extension/lib/catalog.js";
 import { toggle } from "../extension/lib/list.js";
 import { listWrites } from "../extension/lib/sync.js";
+import { browserBin, extDir, openApp, root, sleep, waitFor } from "./headless.mjs";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const extDir = join(root, "extension");
 const store = process.argv[2] === "--store";
 const term = (!store && process.argv[2]) || "coffee";
-const browserBin = execFileSync(join(root, "scripts", "browser.sh"), { encoding: "utf8" }).trim();
-
-// Chromium derives an unpacked extension's id from its folder's path (as `just ext-id` does).
-const extId = createHash("sha256").update(extDir).digest("hex").slice(0, 32)
-  .replace(/[0-9a-f]/g, (c) => String.fromCharCode(97 + parseInt(c, 16)));
 
 // Sample items, not real flyer prices. Sizes go through the extension's own parser.
 const day = (offset) => {
@@ -95,28 +85,8 @@ const SHOTS = store
   : [{ out: "docs/screenshot.png", width: 1000, height: 820, scale: 2, search: term, noList: true }];
 
 const profile = mkdtempSync(join(tmpdir(), "flyerless-shot-"));
-const browser = spawn(browserBin, [
-  "--headless=new", `--user-data-dir=${profile}`, "--remote-debugging-port=0",
-  "--no-first-run", "--no-default-browser-check", "--hide-scrollbars",
-  `--load-extension=${extDir}`, `--disable-extensions-except=${extDir}`,
-  "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-  "about:blank",
-], { stdio: "ignore" });
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { page, run, close } = await openApp(browserBin(), profile, ["--hide-scrollbars"]);
 try {
-  const port = await waitFor(() => readFileSync(join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]);
-  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  const cdp = await connect(webSocketDebuggerUrl);
-
-  const { targetId } = await cdp("Target.createTarget", { url: `chrome-extension://${extId}/app.html` });
-  const { sessionId } = await cdp("Target.attachToTarget", { targetId, flatten: true });
-  const page = (method, params) => cdp(method, params, sessionId);
-  const run = async (expression) => {
-    const r = await page("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-    return r.result.value;
-  };
   await page("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
 
   // once the worker has started (its alarms are set) and found no postal code, so it doesn't
@@ -156,8 +126,7 @@ try {
     console.log(`Saved ${shot.out} (${shot.width * shot.scale}x${shot.height * shot.scale})`);
   }
 } finally {
-  browser.kill();
-  await sleep(500);
+  await close();
   rmSync(profile, { recursive: true, force: true });
 }
 
@@ -184,34 +153,4 @@ function promoTile(width, height) {
     </div>
     <div style="font-size:${21 * k}px;opacity:.92">Every grocery flyer near you,<br>in one search</div>
   </body></html>`;
-}
-
-async function waitFor(get, ms = 15000) {
-  for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) {
-    try {
-      const v = await get();
-      if (v) return v;
-    } catch { /* not ready yet */ }
-  }
-  throw new Error("Timed out waiting for the browser");
-}
-
-/** A minimal DevTools protocol client: send(method, params, sessionId) -> result. */
-async function connect(url) {
-  const ws = new WebSocket(url);
-  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
-  let id = 0;
-  const pending = new Map();
-  ws.onmessage = ({ data }) => {
-    const msg = JSON.parse(String(data));
-    const p = pending.get(msg.id);
-    if (!p) return;
-    pending.delete(msg.id);
-    if (msg.error) p.reject(new Error(`${msg.error.message}`));
-    else p.resolve(msg.result);
-  };
-  return (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-    pending.set(++id, { resolve, reject });
-    ws.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
-  });
 }
