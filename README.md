@@ -133,6 +133,10 @@ The publish workflow tests and builds the package, uploads it to the Chrome Web 
 Add-ons (each only if its secrets are set), and creates a GitHub release with the changelog
 section as notes.
 
+The store secrets are set: `scripts/store-secrets.sh` walks through making them again (a new
+Mozilla API key, a Google OAuth client and refresh token) and sets them in this repo and
+rfd-enhancement-suite. It keeps a copy in `~/.config/extension-publishing.env`.
+
 Until a store's secrets are set, a tag only makes the GitHub release:
 
 - **Chrome Web Store:** [listed](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago)
