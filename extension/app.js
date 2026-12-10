@@ -57,7 +57,6 @@ async function loadData() {
   state.rows = sets.flatMap((s) => s.rows);
   state.settings = /** @type {Settings | undefined} */ (all.settings);
   state.list = /** @type {ListEntry[] | undefined} */ (all.list) ?? [];
-  state.listIds = new Set(state.list.map((e) => e.id));
   const newest = sets.map((s) => s.ingestedAt).sort().at(-1) ?? "";
   $("subtitle").textContent = state.rows.length
     ? `· ${state.rows.length.toLocaleString()} items · updated ${new Date(newest).toLocaleDateString()}` : "";
@@ -195,8 +194,8 @@ function renderList() {
   const left = state.list.filter((e) => !e.done).length;
   $("listCount").hidden = !state.list.length;
   $("listCount").textContent = left || "✓";
-  const grouped = groupList(state.list, state.rows);
-  state.grouped = grouped;
+  const grouped = (state.grouped = groupList(state.list, state.rows));
+  const today = state.today ?? localDay();
   $("listFoot").hidden = !state.list.length;
   if (!state.list.length) {
     $("listBody").innerHTML = `<div class="empty">Nothing on your list yet. Press <b>+</b> next to an item to add it.</div>`;
@@ -207,8 +206,8 @@ function renderList() {
     g.items.map((it) => {
       const name = `${it.brand ? `<b>${esc(it.brand)}</b> ` : ""}${esc(it.name)}`;
       const byWeight = it.size?.startsWith("/");
-      const saleEnded = hasEnded(it.endsAt, state.today ?? localDay());
-      const ends = !saleEnded && endLabel(it.endsAt, state.today ?? localDay());
+      const saleEnded = hasEnded(it.endsAt, today);
+      const ends = !saleEnded && endLabel(it.endsAt, today);
       const meta = [byWeight ? "sold by weight" : it.size, it.offer,
         it.ended ? `<span class="ended">not in this week's flyer</span>` : saleEnded ? `<span class="ended">sale ended</span>` : ends ? `<span class="${/today|tomorrow/.test(ends) ? "ends soon" : "ends"}">${ends}</span>` : null].filter(Boolean);
       return `<li class="${it.done ? "done" : ""}">
@@ -274,8 +273,8 @@ function renderSettings(sets) {
 
 async function showStatus() {
   const status = await getSession("status");
-  $("update").disabled = !!status?.running;
   const running = !!status?.running;
+  $("update").disabled = running;
   $("update").textContent = running ? `Updating… ${status.done ?? 0} of ${status.total ?? "?"} done` : "Update flyers";
   // what each store being fetched is doing now ("Metro: page 12 of 36 · 504 items")
   const active = Object.entries(status?.active ?? {});

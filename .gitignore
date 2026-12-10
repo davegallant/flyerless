@@ -15,3 +15,6 @@ inbox/
 node_modules/
 dist/
 web-ext-artifacts/
+
+# macOS
+.DS_Store

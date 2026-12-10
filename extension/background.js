@@ -44,7 +44,6 @@ export const DEFAULT_SETTINGS = {
   ],
 };
 
-
 // Stores update in parallel, so storage that's read, changed and written back (status,
 // price history, store choices) goes through a lock: one change at a time, in order.
 /** @returns {<T>(fn: () => Promise<T>) => Promise<T>} */
@@ -67,7 +66,6 @@ const choiceLock = lock();
 async function getSettings() {
   const settings = await getLocal("settings");
   const merged = { ...DEFAULT_SETTINGS, ...settings };
-  // store definitions (kind, url) always come from the code; only the on/off choice is the user's
   const enabled = Object.fromEntries((settings?.stores ?? []).map((s) => [s.id, s.enabled]));
   merged.stores = DEFAULT_SETTINGS.stores.map((s) => ({ ...s, enabled: enabled[s.id] ?? s.enabled }));
   return merged;
@@ -101,10 +99,9 @@ function saveStoreChoice(id, choice) {
   });
 }
 
-// Bump when saved rows change (2: product links; 3: multi-buys priced per item; 4: grocery
-// aisles only for Loblaw banners, Sobeys sizes from names, doses per tablet; 5: sale end
-// dates), so older
-// saves are fetched again.
+// Bump when saved rows change, so older saves are fetched again (2: product links;
+// 3: multi-buys priced per item; 4: grocery aisles only for Loblaw banners, Sobeys sizes from
+// names, doses per tablet; 5: sale end dates).
 const ROWS_FORMAT = 5;
 
 function saveRows(store, source, items) {
@@ -128,7 +125,7 @@ async function fetchPage(site, page) {
   return res.text();
 }
 
-// Pages come back 52 products at a time (~120 pages for Metro), so fetch a few in parallel.
+// A flyer is ~35 pages of ~42 products, so fetch a few in parallel.
 async function fetchMetroSite(store) {
   const site = SITES[store.site] ?? store.site;
   const batch = PAGES_AT_ONCE;
@@ -148,10 +145,11 @@ async function fetchMetroSite(store) {
   if (!items.length) throw new Error("no products found; the page layout may have changed");
   // the grid has no dates; these flyers run Thursday to Wednesday
   const endsAt = flyerWeekEnd();
-  return saveRows(store, site, items.map((i) => ({ ...i, endsAt: i.regularPrice ? endsAt : null })));
+  const rows = await saveRows(store, site, items.map((i) => ({ ...i, endsAt: i.regularPrice ? endsAt : null })));
+  return { rows, name: store.name };
 }
 
-// Sobeys, FreshCo and No Frills fill their flyer pages from APIs that only answer requests
+// Sobeys, FreshCo and the Loblaw banners fill their flyer pages from APIs that only answer requests
 // from the sites' own pages. So the requests go through a page on the site: its robots.txt,
 // in a hidden frame of an offscreen document (no window, no tab; see offscreen.js). The
 // store is the one nearest the postal code in settings.
@@ -339,14 +337,9 @@ async function update(storeIds) {
   const one = async (store) => {
     await setStatus({ store: store.name, message: "starting" });
     try {
-      if (store.kind === "metro") {
-        const rows = await fetchMetroSite(store);
-        await setStatus({ log: `${store.name}: ${rows.length} items (${rows.filter((r) => r.flags.length).length} flagged)` });
-      } else {
-        const fetcher = store.kind === "farmboy" ? fetchFarmBoy : store.kind === "flipp" ? fetchFlipp : fetchApiStore;
-        const { rows, name } = await fetcher(store, settings.postalCode);
-        await setStatus({ log: `${name}: ${rows.length} items (${rows.filter((r) => r.flags.length).length} flagged)` });
-      }
+      const fetcher = { metro: fetchMetroSite, farmboy: fetchFarmBoy, flipp: fetchFlipp }[store.kind] ?? fetchApiStore;
+      const { rows, name } = await fetcher(store, settings.postalCode);
+      await setStatus({ log: `${name}: ${rows.length} items (${rows.filter((r) => r.flags.length).length} flagged)` });
     } catch (err) {
       const e = /** @type {Error & { skip?: boolean }} */ (err);
       await setStatus({ log: `${store.name}: ${e.skip ? "" : "FAILED "}${e.message}` });

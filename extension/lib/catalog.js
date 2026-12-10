@@ -44,18 +44,18 @@ export const byUnitPrice = (a, b) =>
   (a.unitPrice ?? Infinity) - (b.unitPrice ?? Infinity) ||
   a.price - b.price;
 
-/** Every word must appear in brand + name. Sorted by unit price within each unit; unknown sizes last. */
 // Lowercase, without accents ("Crème" -> "creme"), punctuation as spaces.
-export const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9%.]+/g, " ").trim();
+const fold = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9%.]+/g, " ").trim();
 
-// A word and its singulars, so "apples" finds "Apple", "tomatoes" "Tomato", "berries" "Berry".
-function forms(word) {
-  const out = [word];
-  if (word.length > 4 && word.endsWith("ies")) out.push(`${word.slice(0, -3)}y`);
-  if (word.length > 4 && word.endsWith("es")) out.push(word.slice(0, -2));
-  if (word.length > 3 && word.endsWith("s")) out.push(word.slice(0, -1));
-  return out;
-}
+// Singular: "bananas" -> "banana", "berries" -> "berry", "tomatoes" -> "tomato".
+const stem = (w) =>
+  w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y`
+  : w.length > 4 && /(oes|ches|shes|sses|xes)$/.test(w) ? w.slice(0, -2)
+  : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1)
+  : w;
+
+// A word and its singular, so "apples" finds "Apple".
+const forms = (word) => [...new Set([word, stem(word)])];
 
 // Each row's searchable text, folded once rather than on every keystroke, with a leading
 // space so words match from their start ("apple" finds "applesauce", not "pineapple").
@@ -77,13 +77,6 @@ export function search(rows, term) {
     })
     .sort(byUnitPrice);
 }
-
-// One spelling per word for counting: singular ("bananas" -> "banana", "berries" -> "berry").
-const stem = (w) =>
-  w.length > 4 && w.endsWith("ies") ? `${w.slice(0, -3)}y`
-  : w.length > 4 && /(oes|ches|shes|sses|xes)$/.test(w) ? w.slice(0, -2)
-  : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1)
-  : w;
 
 // Packaging and units, not the product: "Gala Apples, 4 lb bag", "Bag of Apples", "1.36 kg".
 const PACKAGING = new Set(["bag", "box", "pack", "package", "pkg", "case", "tray", "tub", "bunch", "each", "count",
@@ -110,7 +103,7 @@ const parts = (name) => name.replace(/\([^)]*\)/g, " ").split(",")
  *  Mama") or list toppings before it ("Chicken, Bacon and Onion Pizza"), so with `stats` it's
  *  the last product-like word of whichever part ends in the most product-like one; without,
  *  the first part's last word. */
-export function headWord(name, stats) {
+function headWord(name, stats) {
   if (!stats) return parts(name)[0]?.at(-1) ?? "";
   // a trailing descriptor is skipped ("Ground Beef Lean"); see headStats
   const lasts = parts(name).map((p) => p.findLast((w) => stats.get(w) !== 0) ?? p.at(-1));
