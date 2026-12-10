@@ -11,6 +11,7 @@ import { SOBEYS_SITES, parseSobeysHits } from "./lib/sobeys.js";
 import { getLocal, getLocals, getSession } from "./lib/storage.js";
 import { FLIPP_AT_ONCE, FLIPP_DELAY_MS, flyerItemIds, flyerUrl, flyersUrl, itemUrl, parseFlippItem, pickFlyer, uniqueItems } from "./lib/flipp.js";
 import { pause, politeFetch } from "./lib/polite.js";
+import { runJob } from "./frames.js";
 
 /** @typedef {import("./lib/types.js").Settings} Settings */
 /** @typedef {import("./lib/types.js").Store} Store */
@@ -170,6 +171,10 @@ async function areaFor(postal) {
 
 const HIDDEN_FRAME_HOSTS = [...Object.values(PCX_BANNERS), ...Object.values(SOBEYS_SITES)].map((s) => s.origin).map((o) => new URL(o).host);
 
+// Chrome's service worker has no DOM, so the frames live in an offscreen document. Firefox has
+// no offscreen API, but its background is a page that can hold the frames itself.
+const hasOffscreen = !!globalThis.chrome?.offscreen;
+
 // One offscreen document serves every store; stores running at once share its creation.
 /** @type {Promise<void> | null} */
 let offscreenReady = null;
@@ -206,6 +211,7 @@ async function runHidden(origin, job, args) {
       condition: { urlFilter: "/robots.txt", requestDomains: HIDDEN_FRAME_HOSTS, resourceTypes: ["sub_frame"], tabIds: [chrome.tabs.TAB_ID_NONE] },
     }],
   });
+  if (!hasOffscreen) return runJob({ origin, job, args });
   await ensureOffscreen();
   const res = await chrome.runtime.sendMessage({ target: "offscreen", origin, job, args });
   if (!res) throw new Error("reading the site failed");
@@ -324,6 +330,11 @@ async function update(storeIds) {
     await setStatus({ log: "no postal code: enter one in settings (the gear at the top), then update" });
     return;
   }
+  // Firefox treats host permissions as optional; the app asks for them (see app.js)
+  if (!(await chrome.permissions.contains({ origins: chrome.runtime.getManifest().host_permissions }))) {
+    await setStatus({ log: "no access to the store sites: press Allow access at the top, then update" });
+    return;
+  }
   running = true;
   // Chrome stops an idle service worker after 30 s, and waiting on the offscreen document
   // doesn't count as activity, so touch an extension API now and then while an update runs.
@@ -357,7 +368,7 @@ async function update(storeIds) {
     clearInterval(keepAlive);
     running = false;
     offscreenReady = null;
-    chrome.offscreen.closeDocument().catch(() => {});
+    if (hasOffscreen) chrome.offscreen.closeDocument().catch(() => {});
     await setStatus({ running: false, store: null, active: {}, message: "done", lastRun: new Date().toISOString() });
   }
 }
@@ -373,7 +384,9 @@ chrome.runtime.onMessage.addListener((msg) => {
 
 chrome.action.onClicked.addListener(() => chrome.tabs.create({ url: chrome.runtime.getURL("app.html") }));
 
-chrome.runtime.onInstalled.addListener(async () => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  // a new install opens the app, which asks for the postal code (and, in Firefox, site access)
+  if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("app.html") });
   // keep the user's on/off choices and postal code; refresh store definitions
   const { stores, postalCode } = await getSettings();
   await chrome.storage.local.set({ settings: { stores, postalCode } });

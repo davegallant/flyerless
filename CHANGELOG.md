@@ -13,3 +13,5 @@ First store release.
 - Flyers refresh on Thursday mornings, when stores switch to the new week.
 - Grocery list with totals by store, ticking off and copy as text.
 - Every request to a store waits a small random time first.
+- Runs in Firefox 143+ and LibreWolf as well as Chrome and Brave. Firefox asks for access to the
+  store sites first.
