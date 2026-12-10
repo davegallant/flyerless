@@ -12,13 +12,13 @@ import { getLocal, getSession } from "./lib/storage.js";
 const $ = (id) => document.getElementById(id);
 /**
  * @type {{
- *   rows: Row[], q: string, mode: "deals" | "search", sort: "unit" | "store" | "price" | null,
+ *   rows: Row[], q: string, mode: "deals" | "search", sort: "unit" | "store" | "price" | null, dir: "asc" | "desc",
  *   hidden: Set<string>, list: ListEntry[], listIds: Set<string>, shown: Row[],
  *   settings?: Settings, today?: string,
  *   grouped?: ReturnType<typeof groupList>,
  * }}
  */
-const state = { rows: [], q: "", mode: "deals", sort: null, hidden: new Set(), list: [], listIds: new Set(), shown: [] };
+const state = { rows: [], q: "", mode: "deals", sort: null, dir: "asc", hidden: new Set(), list: [], listIds: new Set(), shown: [] };
 const UNIT_NAMES = { "/100g": "per 100 g", "/100ml": "per 100 mL", "/ea": "per item", "/100sheets": "per 100 sheets", "/m": "per metre" };
 
 // Store badges: initials in each chain's colours (from its logo or site styles).
@@ -80,11 +80,20 @@ function refresh() {
 // Returns the rows in order and, unless sorting by price, the heading each row falls under.
 function sorted(rows) {
   const sort = state.sort ?? "unit";
-  const r = [...rows];
-  if (sort === "unit") r.sort(byUnitPrice);
-  if (sort === "store") r.sort((a, b) => a.store.localeCompare(b.store) || byUnitPrice(a, b));
-  if (sort === "price") r.sort((a, b) => a.price - b.price);
-  document.querySelectorAll("[data-sort]").forEach((b) => b.setAttribute("aria-pressed", String(/** @type {HTMLElement} */ (b).dataset.sort === sort)));
+  const down = state.dir === "desc";
+  let r = [...rows];
+  // unknown sizes stay last whichever way the unit prices run
+  if (sort === "unit") {
+    r.sort(byUnitPrice);
+    if (down) r = [...r.filter((x) => x.unitPrice != null).reverse(), ...r.filter((x) => x.unitPrice == null)];
+  }
+  if (sort === "store") r.sort((a, b) => (down ? b.store.localeCompare(a.store) : a.store.localeCompare(b.store)) || byUnitPrice(a, b));
+  if (sort === "price") r.sort((a, b) => (down ? b.price - a.price : a.price - b.price));
+  document.querySelectorAll("[data-sort]").forEach((b) => {
+    const active = /** @type {HTMLElement} */ (b).dataset.sort === sort;
+    b.setAttribute("aria-pressed", String(active));
+    /** @type {HTMLElement} */ (b.querySelector(".dir")).textContent = active ? (down ? "↓" : "↑") : "";
+  });
   const heading = { unit: (x) => esc(UNIT_NAMES[x.unitLabel] ?? "unknown size"), store: (x) => `${mark(x.store, true)}${esc(x.store)}` }[sort] ?? null;
   return { rows: r, heading };
 }
@@ -263,7 +272,10 @@ async function exportJson() {
 let timer;
 $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(refresh, 60); });
 document.querySelectorAll("[data-sort]").forEach((b) => b.addEventListener("click", () => {
-  state.sort = /** @type {any} */ (/** @type {HTMLElement} */ (b).dataset.sort);
+  const sort = /** @type {any} */ (/** @type {HTMLElement} */ (b).dataset.sort);
+  // clicking the active sort flips its direction; clicking another starts it ascending
+  if ((state.sort ?? "unit") === sort) state.dir = state.dir === "asc" ? "desc" : "asc";
+  else { state.sort = sort; state.dir = "asc"; }
   render();
 }));
 $("storeChips").addEventListener("click", (e) => {
@@ -326,7 +338,7 @@ $("clearYes").addEventListener("click", async () => {
 document.addEventListener("keydown", (e) => {
   if ($("settings").open || $("listDialog").open) return; // Esc closes the dialog, and keys typed there stay there
   if (e.key === "/" && document.activeElement !== $("q")) { e.preventDefault(); $("q").focus(); }
-  if (e.key === "Escape") { $("q").value = ""; state.sort = null; refresh(); }
+  if (e.key === "Escape") { $("q").value = ""; state.sort = null; state.dir = "asc"; refresh(); }
 });
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === "session") showStatus();
