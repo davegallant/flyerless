@@ -1,7 +1,7 @@
 // Service worker: fetches each store's flyer on a schedule and keeps it in
 // chrome.storage.local.
 
-import { buildRows, flyerWeek, pruneHistory } from "./lib/catalog.js";
+import { buildRows, flyerNotOut, flyerWeek, lastWeekCount, pruneHistory } from "./lib/catalog.js";
 import { SITES, lastPage, pageUrl, parsePage } from "./lib/metro.js";
 import { distanceKm, locate, placeWords, province } from "./lib/geo.js";
 import { FARMBOY_DELAY_MS, parseFarmBoyPage, parseStoreMenu, specialsEnd, specialsUrl, storeMenuUrl } from "./lib/farmboy.js";
@@ -74,12 +74,20 @@ function saveStoreChoice(id, choice) {
 // names, doses per tablet; 5: sale end dates).
 const ROWS_FORMAT = 5;
 
+// An hour between tries when a store's new flyer isn't out yet (see flyerNotOut).
+const RETRY_MINUTES = 60;
+
 function saveRows(store, source, items) {
   // each store's price history is its own entry, so saving one store doesn't rewrite the rest
   const key = /** @type {`history:${string}`} */ (`history:${store.id}`);
   return historyLock(async () => {
     const history = (await getLocal(key)) ?? {};
     const week = flyerWeek(lastFlyerStart());
+    // a near-empty flyer early in the week: keep what's saved and try again later
+    if (flyerNotOut(items.length, history, week)) {
+      throw Object.assign(new Error(`${items.length} items (last week had ${lastWeekCount(history, week)}): the new flyer isn't out yet; kept the earlier one, trying again in ${RETRY_MINUTES} minutes`), { skip: true, retry: true });
+    }
+    if (!items.length) throw new Error(`no flyer items found for ${source}`);
     const rows = buildRows(store.name, items, history, week);
     await chrome.storage.local.set({
       [key]: pruneHistory(history, week),
@@ -207,7 +215,6 @@ async function fetchApiStore(store, postal) {
     items = parsePcxTiles(tiles, PCX_BANNERS[store.banner].origin);
   }
   if (!known) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
-  if (!items.length) throw new Error(`no flyer items found for ${shop.name}`);
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.name})` };
 }
 
@@ -243,7 +250,6 @@ async function fetchFarmBoy(store, postal) {
   const endsAt = specialsEnd(html);
   const items = parseFarmBoyPage(html).map((i) => ({ ...i, url, endsAt }));
   if (storeChoice[store.id]?.store !== shop) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
-  if (!items.length) throw new Error(`no flyer items found for ${shop.name}`);
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.id})` };
 }
 
@@ -314,6 +320,7 @@ async function update(storeIds) {
   const stores = chosen.filter((s) => !elsewhere.includes(s));
   for (const s of elsewhere) await setStatus({ log: `${s.name}: no stores in ${here ?? "your province"}, skipped` });
   await setStatus({ running: true, message: "starting", active: {}, done: 0, total: stores.length, log: `update started: ${stores.map((s) => s.name).join(", ")}` });
+  let retry = false;
   const one = async (store) => {
     await setStatus({ store: store.name, message: "starting" });
     try {
@@ -321,7 +328,8 @@ async function update(storeIds) {
       const { rows, name } = await fetcher(store, settings.postalCode);
       await setStatus({ log: `${name}: ${rows.length} items (${rows.filter((r) => r.flags.length).length} flagged)` });
     } catch (err) {
-      const e = /** @type {Error & { skip?: boolean }} */ (err);
+      const e = /** @type {Error & { skip?: boolean, retry?: boolean }} */ (err);
+      if (e.retry) retry = true;
       await setStatus({ log: `${store.name}: ${e.skip ? "" : "FAILED "}${e.message}` });
     }
     await setStatus({ finished: store.name });
@@ -336,6 +344,7 @@ async function update(storeIds) {
   } finally {
     clearInterval(keepAlive);
     running = false;
+    if (retry) chrome.alarms.create("retry", { delayInMinutes: RETRY_MINUTES });
     offscreenReady = null;
     if (hasOffscreen) chrome.offscreen.closeDocument().catch(() => {});
     await setStatus({ running: false, store: null, active: {}, message: "done", lastRun: new Date().toISOString() });
@@ -398,11 +407,14 @@ async function refreshStale() {
   if (!settings.postalCode) return; // the app asks for one
   const here = province(settings.postalCode) ?? "";
   const auto = settings.stores.filter((s) => s.enabled && (!s.provinces || s.provinces.includes(here)));
-  const saved = await getLocals(auto.map((s) => /** @type {`rows:${string}`} */ (`rows:${s.id}`)));
+  const saved = await getLocals(auto.flatMap((s) => /** @type {const} */ ([`rows:${s.id}`, `history:${s.id}`])));
   const today = localDay();
+  const week = flyerWeek(lastFlyerStart());
   const stale = auto.filter((s) => {
     const got = saved[`rows:${s.id}`];
     if (got?.format !== ROWS_FORMAT || isStale(got?.ingestedAt)) return true;
+    // this week's fetch came back near-empty (saved before that was checked, or a store moved)
+    if (flyerNotOut(got.rows.length, saved[`history:${s.id}`] ?? {}, week)) return true;
     // a sale ended since the last fetch (some end mid-week): fetch again, once a day at most
     return localDay(new Date(got.ingestedAt)) < today && got.rows.some((r) => hasEnded(r.endsAt, today));
   });
@@ -410,7 +422,7 @@ async function refreshStale() {
 }
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === "daily") return refreshStale();
+  if (alarm.name === "daily" || alarm.name === "retry") return refreshStale();
   if (alarm.name !== "flyers") return;
   scheduleRefresh();
   await refreshStale();

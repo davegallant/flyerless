@@ -3,6 +3,7 @@
 // testable with `node --test`.
 
 import { parseSize, unitPrice } from "./units.js";
+import { lastFlyerStart } from "./schedule.js";
 import { checkPrice } from "./validate.js";
 
 const HISTORY_LIMIT = 20; // flyer weeks of prices kept per item
@@ -36,7 +37,25 @@ export function pruneHistory(history, week) {
   return history;
 }
 
-const LABEL_ORDER = { "/100g": 0, "/100ml": 1, "/ea": 2, "/100sheets": 3, "/m": 4 };
+/** How many items had a price in the flyer week before `week`. */
+export const lastWeekCount = (history, week) => Object.values(history).filter((e) => e.w === week - 7).length;
+
+// A store's API can answer with a near-empty flyer for a while after the weekly switch (PC
+// Express did on 2026-12-10: No Frills 1 item where the week before had 1,389, Superstore 855
+// of 2,202). A flyer under half of last week's, in the first two days of the week, is taken as
+// not out yet. Later in the week, what comes is kept: a store can have a smaller flyer.
+const NOT_OUT_SHARE = 0.5;
+const NOT_OUT_MIN_LAST_WEEK = 50; // smaller flyers vary too much to judge
+const NOT_OUT_DAYS = 2;
+
+/** Whether `count` items, against the store's `history`, look like a flyer not published yet. */
+export function flyerNotOut(count, history, week, now = new Date()) {
+  if (now.getTime() - lastFlyerStart(now).getTime() > NOT_OUT_DAYS * 864e5) return false;
+  const last = lastWeekCount(history, week);
+  return last >= NOT_OUT_MIN_LAST_WEEK && count < last * NOT_OUT_SHARE;
+}
+
+const LABEL_ORDER ={ "/100g": 0, "/100ml": 1, "/ea": 2, "/100sheets": 3, "/m": 4 };
 
 /** Unit price within each unit (per 100 g, per 100 mL, per item); unknown sizes last. */
 export const byUnitPrice = (a, b) =>
