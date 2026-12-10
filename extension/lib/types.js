@@ -45,8 +45,8 @@
  * @property {string} [site] metro, foodbasics or superc
  * @property {string} [banner] the PC Express banner, or the Sobeys site
  * @property {string} [merchant] the merchant's name in Flipp's flyer list
- * @property {string[]} [provinces] where the chain has stores, for chains whose flyer isn't
- *   picked by distance ("ON", "QC"); skipped for postal codes elsewhere
+ * @property {string[]} [provinces] where the chain has stores ("ON", "QC"); skipped for postal
+ *   codes elsewhere, without a request
  */
 
 /**

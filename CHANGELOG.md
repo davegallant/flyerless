@@ -8,6 +8,7 @@
   their own.
 - When a store's new flyer comes back nearly empty on Thursday (it isn't out yet), the earlier
   one is kept and the store is tried again every hour, instead of showing a few items all week.
+- Atlantic Superstore (Nova Scotia, New Brunswick, PEI) and Dominion (Newfoundland and Labrador).
 
 ## 0.1.0 - 2026-12-10
 

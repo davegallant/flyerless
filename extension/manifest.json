@@ -38,6 +38,8 @@
     "https://www.realcanadiansuperstore.ca/*",
     "https://www.loblaws.ca/*",
     "https://www.zehrs.ca/*",
+    "https://www.atlanticsuperstore.ca/*",
+    "https://www.newfoundlandgrocerystores.ca/*",
     "https://www.freshco.com/*",
     "https://www.sobeys.com/*",
     "https://www.farmboy.ca/*",
@@ -50,6 +52,8 @@
         "https://www.zehrs.ca/robots.txt",
         "https://www.loblaws.ca/robots.txt",
         "https://www.realcanadiansuperstore.ca/robots.txt",
+        "https://www.atlanticsuperstore.ca/robots.txt",
+        "https://www.newfoundlandgrocerystores.ca/robots.txt",
         "https://www.sobeys.com/robots.txt",
         "https://www.freshco.com/robots.txt"
       ],

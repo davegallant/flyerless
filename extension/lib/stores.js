@@ -3,7 +3,8 @@
 
 /** @type {import("./types.js").Store[]} */
 export const STORES = [
-  // These sites pick the flyer by cookie, not distance, so they're limited to their provinces.
+  // `provinces` limits a store to the provinces it serves. Metro's sites pick the flyer by
+  // cookie, not distance; the Atlantic banners just have no stores anywhere else.
   { id: "metro", name: "Metro", kind: "metro", site: "metro", provinces: ["ON", "QC"], enabled: true },
   { id: "foodbasics", name: "Food Basics", kind: "metro", site: "foodbasics", provinces: ["ON"], enabled: true },
   { id: "superc", name: "Super C", kind: "metro", site: "superc", provinces: ["QC"], enabled: true },
@@ -12,6 +13,8 @@ export const STORES = [
   { id: "superstore", name: "Superstore", kind: "pcexpress", banner: "superstore", enabled: true },
   { id: "loblaws", name: "Loblaws", kind: "pcexpress", banner: "loblaw", enabled: true },
   { id: "zehrs", name: "Zehrs", kind: "pcexpress", banner: "zehrs", enabled: true },
+  { id: "atlanticsuperstore", name: "Atlantic Superstore", kind: "pcexpress", banner: "rass", provinces: ["NS", "NB", "PE"], enabled: true },
+  { id: "dominion", name: "Dominion", kind: "pcexpress", banner: "dominion", provinces: ["NL"], enabled: true },
   { id: "freshco", name: "FreshCo", kind: "sobeys", site: "freshco", enabled: true },
   { id: "sobeys", name: "Sobeys", kind: "sobeys", site: "sobeys", enabled: true },
   // Farm Boy's site answers ordinary requests; read directly, 10 s apart as it asks.
