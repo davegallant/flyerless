@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { buildRows, deals, pruneHistory, search } from "../lib/catalog.js";
+import { buildRows, deals, headWord, isBestMatch, pruneHistory, search } from "../lib/catalog.js";
 import { lastPage, pageUrl, parsePage, unescapeHtml } from "../lib/metro.js";
 
 const SAMPLE = readFileSync(new URL("./metro-sample.html", import.meta.url), "utf8");
@@ -77,4 +77,24 @@ test("search ignores case, accents and plurals", () => {
   assert.deepEqual(names("tomatoes"), ["Roma Tomato"]);
   assert.deepEqual(names("strawberries"), ["Strawberry Jam"]);
   assert.deepEqual(names("ben jerry"), ["Ben & Jerry's Ice Cream"]);
+});
+
+test("best matches are the thing searched for, not things that mention it", () => {
+  const best = (name, q = "banana") => isBestMatch({ name }, q);
+  assert.equal(headWord("Banana Bites, Dark or Milk Chocolate"), "bites");
+  assert.equal(headWord("Yoplait Yogurt Tube Strawberry-Banana & Fruit Punch 8 x 56 g"), "punch");
+  assert.ok(best("Bananas"));
+  assert.ok(best("Organic Bananas, Bunch"));
+  assert.ok(best("Banana"));
+  assert.ok(best("Roma Tomatoes", "tomato"));
+  assert.ok(best("Smooth Peanut Butter 1 kg", "peanut butter"));
+  for (const name of [
+    "Farm Boy Banana Bites, Dark or Milk Chocolate",
+    "Oikos 2% Banana Greek Yogurt",
+    "Banana & Chocolate Chip Mini Loaves",
+    "Banana Split Flavoured Ice Cream",
+    "Strawberry Banana Flavoured Protein Beverage",
+    "Original 3.25% Yogurt Balkan Style Banana 650 g",
+    "Yogurt Tube Strawberry-Banana & Fruit Punch 8 x 56 g",
+  ]) assert.ok(!best(name), name);
 });

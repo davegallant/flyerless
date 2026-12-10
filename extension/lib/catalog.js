@@ -78,6 +78,30 @@ export function search(rows, term) {
     .sort(byUnitPrice);
 }
 
+// Words that make the search term an ingredient or flavour rather than the product.
+const FLAVOUR = / (flavou?r(ed|s)?|scented|style|infused|inspired)( |$)/;
+
+/** The product's head noun: grocery names end with what the thing is ("Strawberry Banana
+ *  Protein Beverage"), before any comma ("Banana Bites, Dark Chocolate"), size ("650 g",
+ *  "8 x 56 g") or bracket. */
+export function headWord(name) {
+  const base = fold(name.split(/[,(]/)[0])
+    .replace(/( \d[\d.]*( x \d[\d.]*)? ?(g|kg|ml|l|lb|oz|un|ea|pk|ct|pack|count|%))+$/, "")
+    .trim();
+  return base.split(" ").at(-1) ?? "";
+}
+
+/** Whether the row is the thing searched for, not just something that mentions it: the
+ *  last search word (or its singular) is the name's head noun, with no "flavoured". */
+export function isBestMatch(row, term) {
+  const last = fold(term).split(" ").filter(Boolean).at(-1);
+  if (!last) return false;
+  const name = ` ${fold(row.name)}`;
+  if (FLAVOUR.test(name)) return false;
+  const want = new Set(forms(last));
+  return forms(headWord(row.name)).some((f) => want.has(f));
+}
+
 /** Biggest discounts off the regular price, skipping flagged rows. */
 export function deals(rows, limit = 100) {
   return rows.filter((r) => r.pctOff && !r.flags.length).sort((a, b) => b.pctOff - a.pctOff).slice(0, limit);

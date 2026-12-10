@@ -111,6 +111,20 @@ per 100 sheets, per metre, or per item.
 - Vitamin doses ("60 x 10 mg") are priced per tablet.
 - Unit prices compare only within one unit type.
 
+## Search ranking
+
+`search()` in `lib/catalog.js` keeps rows where every search word (or its singular) starts a word
+in brand + name, ignoring case and accents. The app then splits them with `isBestMatch()`:
+
+- A best match has the last search word as the name's head noun: the last word, ignoring
+  anything after a comma or bracket and a trailing size. "Organic Bananas, Bunch" is a best match
+  for "banana"; "Banana Greek Yogurt" isn't.
+- Names with "flavoured", "scented", "style", "infused" or "inspired" are never best matches.
+- Best matches show first; the rest go in a collapsed "N more that mention…" section. The chosen
+  sort applies within each. With no best match, a hint is shown and the rest are listed open.
+- Hand-rolled on purpose: no search library. BM25-style ranking wouldn't help, since the term
+  appears once in every match.
+
 ## Price validation
 
 `lib/validate.js` flags an item as "check price" when:
