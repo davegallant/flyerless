@@ -85,7 +85,8 @@ function saveRows(store, source, items) {
     const week = flyerWeek(lastFlyerStart());
     // a near-empty flyer early in the week: keep what's saved and try again later
     if (flyerNotOut(items.length, history, week)) {
-      throw Object.assign(new Error(`${items.length} items (last week had ${lastWeekCount(history, week)}): the new flyer isn't out yet; kept the earlier one, trying again in ${RETRY_MINUTES} minutes`), { skip: true, retry: true });
+      const last = lastWeekCount(history, week);
+      throw Object.assign(new Error(`${items.length} items${last ? ` (last week had ${last})` : ""}: the new flyer isn't out yet; ${last ? "kept the earlier one, " : ""}trying again in ${RETRY_MINUTES} minutes`), { skip: true, retry: true });
     }
     if (!items.length) throw new Error(`no flyer items found for ${source}`);
     const rows = buildRows(store.name, items, history, week);

@@ -43,7 +43,8 @@ export const lastWeekCount = (history, week) => Object.values(history).filter((e
 // A store's API can answer with a near-empty flyer for a while after the weekly switch (PC
 // Express did on 2026-12-10: No Frills 1 item where the week before had 1,389, Superstore 855
 // of 2,202). A flyer under half of last week's, in the first two days of the week, is taken as
-// not out yet. Later in the week, what comes is kept: a store can have a smaller flyer.
+// not out yet. So is an empty flyer then, with or without history (a store added this week).
+// Later in the week, what comes is kept: a store can have a smaller flyer.
 const NOT_OUT_SHARE = 0.5;
 const NOT_OUT_MIN_LAST_WEEK = 50; // smaller flyers vary too much to judge
 const NOT_OUT_DAYS = 2;
@@ -51,6 +52,7 @@ const NOT_OUT_DAYS = 2;
 /** Whether `count` items, against the store's `history`, look like a flyer not published yet. */
 export function flyerNotOut(count, history, week, now = new Date()) {
   if (now.getTime() - lastFlyerStart(now).getTime() > NOT_OUT_DAYS * 864e5) return false;
+  if (count === 0) return true;
   const last = lastWeekCount(history, week);
   return last >= NOT_OUT_MIN_LAST_WEEK && count < last * NOT_OUT_SHARE;
 }
