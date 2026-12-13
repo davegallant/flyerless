@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-13
 
 - Your postal code, store choices and grocery list sync to your other computers through the
   browser's sync. Each list item syncs on its own, so changes made on two computers both stay.
