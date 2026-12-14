@@ -294,18 +294,8 @@ async function fetchFarmBoy(store, postal) {
 // for the postal area, then each item's details for its size, a few at a time. Details are
 // cached by item id, per store, so a second fetch of the same flyer asks only for what's
 // missing. A 403 or 429 means Flipp wants fewer requests: stop at once, keep what's cached,
-// and try again on the next update. One Flipp store at a time, so the pace stays as it was.
-const flippLock = lock();
-let flippBusy = "";
+// and try again on the next update.
 async function fetchFlipp(store, postal) {
-  if (flippBusy) await setStatus({ store: store.name, message: `waiting for ${flippBusy} to finish with Flipp` });
-  return flippLock(async () => {
-    flippBusy = store.name;
-    try { return await fetchFlippFlyer(store, postal); } finally { flippBusy = ""; }
-  });
-}
-
-async function fetchFlippFlyer(store, postal) {
   const area = await areaFor(postal);
   const getJson = async (url) => {
     const res = await politeFetch(url);

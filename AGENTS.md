@@ -54,8 +54,9 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
     about 0.17 s each; 1-2 minutes for a flyer.
   - Item ids are new every week (0 of 783 carried over), so `flippItems:<store id>` caches
     details only for the current flyer, which saves requests when the same flyer is fetched
-    again. A 403 or 429 stops the fetch at once; what's cached is kept. Flipp stores run one at
-    a time (`flippLock`), so two of them don't double the request rate.
+    again. A 403 or 429 stops the fetch at once; what's cached is kept. Walmart and Shoppers
+    run side by side (8 requests in flight at most): one after the other took 5 minutes, long
+    enough for the browser to stop the worker.
   - Nothing marks an item's department (`category` is empty, and every `ttm_url` says
     `utm_campaign=grocery`, toys included), so only items with one weight, volume or sheet size
     are kept: about a third of the flyer. A size in the name counts only at its end
