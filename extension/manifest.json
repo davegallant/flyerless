@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flyerless",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "This week's grocery deals from the stores near you, without the flyers.",
   "icons": {
     "16": "icons/icon-16.png",

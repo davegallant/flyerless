@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2026-12-13
 
 - New store: Shoppers Drug Mart (outside Quebec), from Flipp. Only its groceries and household
   items with one size are kept, about 50 a week. Weekend-only deals show on their days.
@@ -12,6 +12,7 @@
 - Flipp flyers: meat and produce priced per pound are read per kg, PC Optimum members' prices
   say so, and a choice of sizes ("650/900 g") no longer passes as one size.
 - Walmart no longer takes a size from mid-name ("5G" phones, "carrots 1.36 kg or celery").
+- Searching "coke" also finds Coca-Cola.
 
 ## 0.2.0 - 2026-12-13
 
