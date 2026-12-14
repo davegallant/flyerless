@@ -150,11 +150,18 @@ function render() {
   const ended = state.rows.filter((r) => hasEnded(r.endsAt, state.today)).length;
   const live = state.rows.filter((r) => !hasEnded(r.endsAt, state.today) && !notStarted(r.startsAt, state.today));
   const visible = live.filter((r) => !state.hidden.has(r.store));
-  const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
+  const top = state.mode === "deals" ? deals(visible, 100) : [];
+  // the stores shown give no regular prices this week (Farm Boy; a Loblaw banner's flyer from
+  // Flipp), so there's nothing to rank by discount: list their items instead
+  const noDeals = state.mode === "deals" && !top.length && visible.length > 0;
+  const matched = state.mode === "search" ? search(visible, state.q) : noDeals ? visible : top;
   const { rows, heading } = sorted(matched);
-  $("status").textContent = (state.mode === "deals"
-    ? `Top deals this week · ${rows.length} items`
-    : `${rows.length} match${rows.length === 1 ? "" : "es"} for “${state.q}”`) +
+  const stores = [...new Set(visible.map((r) => r.store))];
+  $("status").textContent = (state.mode === "search"
+    ? `${rows.length} match${rows.length === 1 ? "" : "es"} for “${state.q}”`
+    : noDeals
+      ? `No regular prices to compare at ${stores.length === 1 ? stores[0] : "these stores"} this week · all ${rows.length} items`
+      : `Top deals this week · ${rows.length} items`) +
     (ended ? ` · ${ended.toLocaleString()} ended sale${ended === 1 ? "" : "s"} hidden` : "");
   if (!rows.length) {
     $("results").innerHTML = `<div class="empty">${state.mode === "search" ? "Nothing in this week's flyers." : "No discounts found."}</div>`;

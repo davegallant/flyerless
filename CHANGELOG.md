@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Top deals filtered to stores with no regular prices this week (Farm Boy, or a Loblaw-owned
+  chain whose flyer came from Flipp) lists all their items by unit price instead of "No
+  discounts found".
+
 ## 0.3.0 - 2026-12-13
 
 - New store: Shoppers Drug Mart (outside Quebec), from Flipp. Only its groceries and household
