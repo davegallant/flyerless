@@ -28,4 +28,7 @@ export const STORES = [
   { id: "farmboy", name: "Farm Boy", kind: "farmboy", enabled: true },
   // walmart.ca answers scripts with a CAPTCHA; its flyer comes from Flipp's app API.
   { id: "walmart", name: "Walmart", kind: "flipp", merchant: "Walmart", enabled: true },
+  // shoppersdrugmart.ca answers scripts with 403; Quebec's stores are Pharmaprix, a different
+  // merchant on Flipp, so there it finds no flyer and is skipped.
+  { id: "shoppers", name: "Shoppers Drug Mart", kind: "flipp", merchant: "Shoppers Drug Mart", enabled: true },
 ];

@@ -39,6 +39,10 @@ export function flyerWeekEnd(now = new Date()) {
 /** Whether a price that ends on `endsAt` is over by `today` (both "YYYY-MM-DD"). */
 export const hasEnded = (endsAt, today = localDay()) => !!endsAt && endsAt < today;
 
+/** Whether a price starts after `today` ("weekend only" deals in a flyer fetched earlier).
+ *  @param {string | null | undefined} startsAt @param {string} [today] */
+export const notStarted = (startsAt, today = localDay()) => !!startsAt && startsAt > today;
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** @param {string} s "YYYY-MM-DD" */

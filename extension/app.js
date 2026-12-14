@@ -1,7 +1,7 @@
 import { byUnitPrice, deals, headStats, isBestMatch, search } from "./lib/catalog.js";
 import { groupList, listId, listText, toggle } from "./lib/list.js";
 import { formatPostal, postalProblem, province } from "./lib/geo.js";
-import { endLabel, hasEnded, localDay } from "./lib/schedule.js";
+import { endLabel, hasEnded, localDay, notStarted } from "./lib/schedule.js";
 import { getList, getSession, getSettings, packaged, saveList, saveSettings } from "./lib/storage.js";
 import { LIST_PREFIX } from "./lib/sync.js";
 
@@ -42,6 +42,7 @@ const STORE_MARKS = {
   "Thrifty Foods": ["TF", "#00843D", "#fff"],
   "Farm Boy": ["FB", "#940A22", "#fff"],
   "Walmart": ["W", "#0071DC", "#FFC220"],
+  "Shoppers Drug Mart": ["SD", "#CC0000", "#fff"],
 };
 
 const storeMark = (store) =>
@@ -145,8 +146,9 @@ function render() {
   }
   // sales that ended since the last fetch are left out until the store is fetched again
   state.today = localDay();
-  const live = state.rows.filter((r) => !hasEnded(r.endsAt, state.today));
-  const ended = state.rows.length - live.length;
+  // and those starting later ("weekend only") until their first day
+  const ended = state.rows.filter((r) => hasEnded(r.endsAt, state.today)).length;
+  const live = state.rows.filter((r) => !hasEnded(r.endsAt, state.today) && !notStarted(r.startsAt, state.today));
   const visible = live.filter((r) => !state.hidden.has(r.store));
   const matched = state.mode === "search" ? search(visible, state.q) : deals(visible, 100);
   const { rows, heading } = sorted(matched);

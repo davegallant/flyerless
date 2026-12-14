@@ -1,6 +1,7 @@
-// Walmart, through Flipp's app API (backflipp.wishabi.com). walmart.ca's flyer is a Flipp
-// embed and its own pages answer scripts with a CAPTCHA, but the API that the Flipp app uses
-// answers plain requests. It isn't documented, so it can change.
+// Walmart and Shoppers Drug Mart, through Flipp's app API (backflipp.wishabi.com). walmart.ca's
+// flyer is a Flipp embed and its own pages answer scripts with a CAPTCHA; shoppersdrugmart.ca
+// answers them with 403. The API that the Flipp app uses answers plain requests. It isn't
+// documented, so it can change.
 //
 // - /flyers?postal_code=: the flyers for an area. Only the first three characters of the
 //   postal code are sent, with a made-up "0A0" after them; it gives the same flyers.
@@ -9,9 +10,13 @@
 //   dollars_off gives the regular price. One request per item, so they're cached by id
 //   (ids are new each week).
 //
-// The flyer also sells toys, electronics and clothes, with nothing marking them, so only
-// items with a weight, volume or sheet count are kept: those are groceries and household
-// goods, and the ones a unit price helps with.
+// The flyers also sell toys, electronics, clothes and beauty products, with nothing marking
+// them, so only items with a weight, volume or sheet count are kept: those are groceries and
+// household goods, and the ones a unit price helps with.
+//
+// Shoppers puts weekend-only deals in its flyer as items of their own, with their own
+// valid_from and valid_to, and multi-buys as pre_price_text "2/" before the total
+// (current_price "7.0", price_text "or 3.99 each, SATURDAY ... ONLY!").
 
 import { parseSize } from "./units.js";
 
@@ -82,16 +87,39 @@ export function sizeIn(text) {
 }
 
 /**
+ * The size in an item's name, when it's the whole item's: at the end ("PC Salsa 650ML",
+ * "WONDER WHITE or WHOLE WHEAT BREAD 675g"). Shoppers names a deal's products with a size
+ * for some of them ("McCAIN SUPERFRIES (650g) or PILSBURY TOASTER STRUDEL (6's)"); a size
+ * in parentheses or mid-name ("MAGNAVOX 4L AIR FRYER or ESPRESSO MAKER") is one product's.
+ * Sets and kits ("FRAGRANCE SET Contains: ... 100mL") aren't priced by size.
+ * @param {string} name
+ */
+export function sizeInName(name) {
+  if (/\(\s*[\d.,]+\s*(?:kg|g|ml|l)\s*\)/i.test(name) || /\b(?:set|kit)\b/i.test(name)) return null;
+  const size = sizeIn(name);
+  if (!size) return null;
+  const end = name.replace(/[.\s]+$/, "").match(/(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)$/i);
+  return end && sizeIn(end[0]) === size ? size : null;
+}
+
+/**
  * An item from its /items/<id> answer, or null when it has no grocery size.
  * @param {any} item @returns {import("./types.js").Item | null}
  */
 export function parseFlippItem(item) {
   const name = item?.name?.replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
-  const price = parseFloat(item?.current_price);
-  if (!name || !(price > 0)) return null;
-  const size = sizeIn(item.description) ?? sizeIn(name);
+  const total = parseFloat(item?.current_price);
+  if (!name || !(total > 0)) return null;
+  // "Selected Types & Sizes": the name's size is one of several
+  const size = sizeIn(item.description) ?? (/sizes/i.test(item.description ?? "") ? null : sizeInName(name));
   if (!size || !parseSize(size)) return null;
-  const off = parseFloat(item.dollars_off);
+  // "2/" $7.00: a multi-buy, priced per item; "or 3.99 each" is the single price
+  const count = parseInt(item.pre_price_text?.match(/^\s*(\d+)\s*\/\s*$/)?.[1] ?? "1", 10);
+  const price = count > 1 ? Math.round((total / count) * 100) / 100 : total;
+  const each = count > 1 ? parseFloat(item.price_text?.match(/\bor\s+\$?(\d+(?:\.\d+)?)\s+each\b/i)?.[1] ?? "") : NaN;
+  const off = count > 1 ? (each > price ? each - price : 0) : parseFloat(item.dollars_off);
+  const start = item.valid_from?.slice(0, 10);
+  const flyerStart = item.flyer_valid_from?.slice(0, 10);
   const brand = item.brand && !name.toLowerCase().startsWith(item.brand.toLowerCase()) ? item.brand : null;
   /** @type {string | null} */
   let url = null;
@@ -103,7 +131,8 @@ export function parseFlippItem(item) {
     regularPrice: off > 0 ? Math.round((price + off) * 100) / 100 : null,
     size,
     url,
-    ...(item.sale_story ? { offer: item.sale_story } : {}),
+    ...(count > 1 ? { offer: `${count} for $${total.toFixed(2)}` } : item.sale_story ? { offer: item.sale_story } : {}),
     endsAt: item.valid_to?.slice(0, 10) ?? null,
+    ...(start && flyerStart && start > flyerStart ? { startsAt: start } : {}),
   };
 }

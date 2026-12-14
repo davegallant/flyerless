@@ -25,7 +25,7 @@ import { listFromSync, listWrites, prefsFrom, settingsFrom } from "./sync.js";
  * @typedef {{
  *   settings: Settings,
  *   storeChoice: Record<string, StoreChoice>,
- *   flippItems: Record<string, import("./types.js").Item | null>,
+ *   [flippItems: `flippItems:${string}`]: Record<string, import("./types.js").Item | null>,
  *   list: ListEntry[],
  *   [rows: `rows:${string}`]: SavedRows,
  *   [history: `history:${string}`]: Record<string, { w: number, p: number[] }>,

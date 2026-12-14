@@ -290,11 +290,15 @@ async function fetchFarmBoy(store, postal) {
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.id})` };
 }
 
-// Walmart, from Flipp's app API (see lib/flipp.js): the weekly flyer for the postal area,
-// then each item's details for its size, a few at a time. Details are cached by item id, so
-// a second fetch of the same flyer asks only for what's missing. A 403 or 429 means Flipp
-// wants fewer requests: stop at once, keep what's cached, and try again on the next update.
-async function fetchFlipp(store, postal) {
+// Walmart and Shoppers Drug Mart, from Flipp's app API (see lib/flipp.js): the weekly flyer
+// for the postal area, then each item's details for its size, a few at a time. Details are
+// cached by item id, per store, so a second fetch of the same flyer asks only for what's
+// missing. A 403 or 429 means Flipp wants fewer requests: stop at once, keep what's cached,
+// and try again on the next update. One Flipp store at a time, so the pace stays as it was.
+const flippLock = lock();
+const fetchFlipp = (store, postal) => flippLock(() => fetchFlippFlyer(store, postal));
+
+async function fetchFlippFlyer(store, postal) {
   const area = await areaFor(postal);
   const getJson = async (url) => {
     const res = await politeFetch(url);
@@ -308,7 +312,9 @@ async function fetchFlipp(store, postal) {
   const ids = flyerItemIds(await getJson(flyerUrl(flyer.id)));
   if (!ids.length) throw new Error("no items in the flyer");
   // only this flyer's items are kept, so the cache never outgrows one flyer
-  const cached = (await getLocal("flippItems")) ?? {};
+  const cacheKey = /** @type {const} */ (`flippItems:${store.id}`);
+  const cached = (await getLocal(cacheKey)) ?? {};
+  await chrome.storage.local.remove("flippItems"); // 0.2.0 kept one cache, for Walmart
   /** @type {Record<string, import("./lib/types.js").Item | null>} */
   const details = Object.fromEntries(ids.filter((id) => id in cached).map((id) => [id, cached[id]]));
   const missing = ids.filter((id) => !(id in details));
@@ -321,7 +327,7 @@ async function fetchFlipp(store, postal) {
       await pause(FLIPP_DELAY_MS);
     }
   } finally {
-    await chrome.storage.local.set({ flippItems: details });
+    await chrome.storage.local.set({ [cacheKey]: details });
   }
   /** @type {import("./lib/types.js").Item[]} */
   const items = uniqueItems(ids.map((id) => details[id]).filter((i) => i != null));

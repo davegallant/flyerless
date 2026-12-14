@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- New store: Shoppers Drug Mart (outside Quebec), from Flipp. Only its groceries and household
+  items with one size are kept, about 50 a week. Weekend-only deals show on their days.
+- Multi-buys from Flipp ("2 for $7") are priced per item, and deals that start partway through
+  the flyer stay hidden until they start.
+- Walmart no longer takes a size from mid-name ("5G" phones, "carrots 1.36 kg or celery").
+
 ## 0.2.0 - 2026-12-13
 
 - Your postal code, store choices and grocery list sync to your other computers through the

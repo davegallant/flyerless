@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { flyerItemIds, flyersUrl, parseFlippItem, pickFlyer, sizeIn, uniqueItems } from "../lib/flipp.js";
+import { flyerItemIds, flyersUrl, parseFlippItem, pickFlyer, sizeIn, sizeInName, uniqueItems } from "../lib/flipp.js";
 import { jitter, JITTER_MAX_MS, JITTER_MIN_MS } from "../lib/polite.js";
 
 // shapes and values as backflipp.wishabi.com answered on 2026-12-09
@@ -76,4 +76,53 @@ test("jitter stays within its bounds", () => {
     const ms = jitter();
     assert.ok(ms >= JITTER_MIN_MS && ms <= JITTER_MAX_MS, `got ${ms}`);
   }
+});
+
+// Shoppers Drug Mart's weekend Coke deal, as backflipp.wishabi.com answered on 2026-12-13
+const weekendCoke = {
+  name: "COCA-COLA or PEPSI BEVERAGES", current_price: "7.0", pre_price_text: "2/",
+  price_text: "or 3.99 each, SATURDAY DECEMBER 12 & SUNDAY, DECEMBER 13 ONLY!",
+  description: "6 x 710mL\nSelected Types \n\nMIX & MATCH", disclaimer_text: "Limit 4",
+  valid_from: "2026-12-12T00:00:00-05:00", valid_to: "2026-12-13T23:59:59-05:00",
+  flyer_valid_from: "2026-12-12T00:00:00-05:00", flyer_valid_to: "2026-12-17T23:59:59-05:00",
+};
+
+test("a multi-buy is priced per item, with the single price as the regular one", () => {
+  assert.deepEqual(parseFlippItem(weekendCoke), {
+    name: "COCA-COLA or PEPSI BEVERAGES", brand: null, price: 3.5, regularPrice: 3.99,
+    size: "6 x 710 mL", url: null, offer: "2 for $7.00", endsAt: "2026-12-13",
+  });
+});
+
+test("a deal starting after the flyer does keeps its first day", () => {
+  const later = { ...weekendCoke, valid_from: "2026-12-19T00:00:00-05:00", valid_to: "2026-12-20T23:59:59-05:00", flyer_valid_from: "2026-12-17T00:00:00-05:00" };
+  assert.equal(parseFlippItem(later)?.startsAt, "2026-12-19");
+  assert.equal(parseFlippItem(later)?.endsAt, "2026-12-20");
+  assert.equal(parseFlippItem({ ...weekendCoke, pre_price_text: "", price_text: " each ", current_price: "3.19", description: "2L\nSelected Types" })?.price, 3.19);
+});
+
+test("Shoppers' weekly flyer, not its catalogue or event flyers", () => {
+  const shoppers = [
+    { id: 8258412, merchant: "Shoppers Drug Mart", name: "Flyer", valid_from: "2026-12-12T00:00:00-05:00", valid_to: "2026-12-17T23:59:59-05:00" },
+    { id: 8255102, merchant: "Shoppers Drug Mart", name: "Catalogue", valid_from: "2026-12-12T00:00:00-05:00", valid_to: "2026-12-24T23:59:59-05:00" },
+    { id: 8265352, merchant: "Shoppers Drug Mart", name: "Event", valid_from: "2026-12-11T00:00:00-05:00", valid_to: "2026-12-16T23:59:59-05:00" },
+  ];
+  assert.equal(pickFlyer(shoppers, "Shoppers Drug Mart", new Date("2026-12-13T12:00:00-05:00"))?.id, 8258412);
+});
+
+test("a size in the name only when it's the whole item's", () => {
+  assert.equal(sizeInName("PC Salsa 650ML"), "650 mL");
+  assert.equal(sizeInName("WONDER WHITE or WHOLE WHEAT BREAD 675g"), "675 g");
+  // one of the products' sizes, a size mid-name, a phone's "5G", a set
+  assert.equal(sizeInName("McCAIN SUPERFRIES (650g) or PILSBURY TOASTER STRUDEL (6's)"), null);
+  assert.equal(sizeInName("BLACKBERRIES (170g), FARMER'S MARKET AVOCADOS (5's)"), null);
+  assert.equal(sizeInName("MAGNAVOX 4L TOUCHSCREEN AIR FRYER or 2-IN-1 PORTABLE ESPRESSO COFFEE MAKER"), null);
+  assert.equal(sizeInName("Your Fresh Market™ carrots 1.36 kg or celery stalks"), null);
+  assert.equal(sizeInName("Google Pixel 10 5G Smartphone"), null);
+  assert.equal(sizeInName("PHILOSOPHY BODY & HAIR FRAGRANCE MIST DISCOVERY SET Contains: Vanilla Hug and Coconut Rush Body Mist 30mL."), null);
+});
+
+test("no size from the name when the description says sizes vary", () => {
+  assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types & Sizes" }), null);
+  assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types" })?.size, "650 mL");
 });

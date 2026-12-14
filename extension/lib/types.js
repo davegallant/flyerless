@@ -12,6 +12,8 @@
  * @property {string | null} [url] the product's page on the store's site
  * @property {string} [offer] "2 for $8.00", "limit 4", "100 Scene+ points"
  * @property {string | null} [endsAt] the last day of the price, as a local "YYYY-MM-DD"
+ * @property {string} [startsAt] the first day of a price that starts after the flyer does
+ *   ("weekend only"), as a local "YYYY-MM-DD"; hidden until then
  */
 
 /**

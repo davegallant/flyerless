@@ -26,10 +26,10 @@ removing the extension erases everything.
 ## What leaves your browser
 
 To get the flyers, Flyerless asks the grocery stores' websites and Flipp (the flyer service
-that carries Walmart's flyer) for this week's flyer items. Those requests carry:
+that carries Walmart's and Shoppers Drug Mart's flyers) for this week's flyer items. Those requests carry:
 
 - **Flipp:** the first three characters of your postal code (the postal area), to find the
-  Walmart flyer for your area. Your full postal code is never sent anywhere.
+  Walmart and Shoppers Drug Mart flyers for your area. Your full postal code is never sent anywhere.
 - **Sobeys, FreshCo, Safeway, Thrifty Foods, No Frills, Real Canadian Superstore, Loblaws, Zehrs,
   Your Independent Grocer, Atlantic Superstore, Dominion, Maxi, Provigo and Farm Boy:** the
   store nearest you, which Flyerless works out in your browser from the stores' public store

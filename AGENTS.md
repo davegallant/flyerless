@@ -52,12 +52,26 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
     ("Each. 454 g. #30303114."), `dollars_off` for the regular price, and `ttm_url` for the
     walmart.ca product page. That's one request per item: 4 at once, 0.5 s between batches,
     about 0.17 s each; 1-2 minutes for a flyer.
-  - Item ids are new every week (0 of 783 carried over), so `flippItems` caches details only for
-    the current flyer, which saves requests when the same flyer is fetched again. A 403 or 429
-    stops the fetch at once; what's cached is kept.
+  - Item ids are new every week (0 of 783 carried over), so `flippItems:<store id>` caches
+    details only for the current flyer, which saves requests when the same flyer is fetched
+    again. A 403 or 429 stops the fetch at once; what's cached is kept. Flipp stores run one at
+    a time (`flippLock`), so two of them don't double the request rate.
   - Nothing marks an item's department (`category` is empty, and every `ttm_url` says
     `utm_campaign=grocery`, toys included), so only items with one weight, volume or sheet size
-    are kept: about a third of the flyer.
+    are kept: about a third of the flyer. A size in the name counts only at its end
+    (`sizeInName`): mid-name it's a phone's "5G" or one product of "carrots 1.36 kg or celery".
+- **Shoppers Drug Mart:** shoppersdrugmart.ca answers scripts with 403 and isn't on PC Express
+  (banner `shoppersdrugmart` has no stores), so it's read from Flipp like Walmart. Quebec's
+  stores are Pharmaprix, another Flipp merchant, so there it finds no flyer and is skipped.
+  - The flyer starts on Saturday, beside a "Catalogue" and an "Event" flyer that `pickFlyer`
+    skips. Benchmark (2026-12-13, London, ON): 523 products, 370 priced, 51 kept, about 75 s.
+  - Most deals name several products with a size for some ("McCAIN SUPERFRIES (650g) or
+    PILSBURY TOASTER STRUDEL (6's)") and a description of "Selected Types & Sizes"; those give
+    no unit price and are dropped.
+  - Multi-buys: `pre_price_text` "2/", `current_price` the total, `price_text` "or 3.99 each".
+  - Weekend-only deals (Coke and Pepsi 6 x 710 mL, 2 for $7) are items of their own with their
+    own `valid_from`/`valid_to`. One starting after the flyer does gets `startsAt`, and the app
+    hides it until that day.
 
 ## Request pacing
 

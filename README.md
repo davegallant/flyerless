@@ -11,7 +11,7 @@ stays in your browser.
 
 **Stores:** Metro, Food Basics, Super C, Maxi, Provigo, No Frills, Real Canadian Superstore,
 Loblaws, Zehrs, Your Independent Grocer, Atlantic Superstore, Dominion, Sobeys, FreshCo, Safeway,
-Thrifty Foods, Farm Boy and Walmart. You get the ones near your postal code.
+Thrifty Foods, Farm Boy, Walmart and Shoppers Drug Mart. You get the ones near your postal code.
 
 ## Install
 
@@ -93,11 +93,12 @@ $5.99.
 
 - Metro, Food Basics and Super C are read straight from their websites.
 - The Sobeys-owned chains (Sobeys, FreshCo, Safeway, Thrifty Foods) and the Loblaw-owned ones
-  (all the others above but Metro, Food Basics, Super C, Farm Boy and Walmart) block ordinary
+  (all the others above but Metro, Food Basics, Super C, Farm Boy, Walmart and Shoppers Drug Mart) block ordinary
   requests, so the extension loads their flyer data through a hidden frame on each site.
 - Farm Boy publishes a plain specials list for each store, which the extension reads directly.
-- Walmart's flyer comes from Flipp, the flyer app, which gets it from Walmart. Only groceries and
-  household items with a size are kept: the flyer's toys, electronics and clothes are left out.
+- Walmart's and Shoppers Drug Mart's flyers come from Flipp, the flyer app, which gets them from
+  the stores. Only groceries and household items with a size are kept: the flyers' toys,
+  electronics, clothes and beauty products are left out.
 - Every request waits a small random time first, so they don't go out in bursts.
 
 Store websites and their data services aren't public interfaces, so a site change can stop one
@@ -170,5 +171,7 @@ keeps a copy in `~/.config/extension-publishing.env`. The **Check store credenti
 - **Unit prices compare within one unit type.** Per 100 g, per 100 mL and per item are listed
   separately.
 - **Farm Boy** lists sale prices only: no regular prices and no product pages.
-- **Walmart** takes the longest, 1 to 2 minutes, because each item's size is a separate request.
-  Items whose size isn't given, or that come in a choice of sizes, are left out.
+- **Walmart** and **Shoppers Drug Mart** take the longest, 1 to 2 minutes each, because each
+  item's size is a separate request. Items whose size isn't given, or that come in a choice of
+  sizes or products, are left out: about 50 of Shoppers' 500. Its weekend-only deals show from
+  Saturday to Sunday.
