@@ -30,6 +30,17 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   - For the Loblaw banners only the grocery aisles are read (Food, Household Supplies, Baby, Pet
     Food). Two-thirds of Superstore's flyer is beauty, home and toys.
   - These services are undocumented and can break whenever the sites change.
+  - **Flipp fallback** (`fetchPcx`): when PC Express fails or answers with no items, the
+    banner's printed flyer for the postal area is read from Flipp (merchant names in
+    `PCX_BANNERS[...].flipp`; the flyer is "Weekly Flyer - Valid ..."). On 2026-12-13 PC Express
+    answered 0 items for No Frills and Loblaws at every London store and date while Superstore
+    had 2,038, and Flipp had both: No Frills 79 items kept of 235, Loblaws 157 of 340, about a
+    minute each. It's saved even when under half of last week's (`saveRows(..., { fallback })`),
+    and early in the week the `retry` alarm and `refreshStale` try PC Express again hourly. No
+    store nearby still skips the banner.
+  - Flipp's Loblaw items: meat and produce priced per pound (`price_text` "lb", often with
+    "9.79/kg" in the description) are read per kg; "Member Price" and "Members save $6" are PC
+    Optimum members' prices, labelled as such; "650/900 g" is a choice of sizes and dropped.
 - **Farm Boy:** the flyer is a Flipp embed, but the site serves a plain specials list per store
   (`/weekly-flyer-specials/simple-flyer/`) that answers ordinary requests, so it's read directly.
   About 100 items, sale prices only (no regular price), no product pages (items link to the store's

@@ -80,14 +80,16 @@ const ROWS_FORMAT = 5;
 // An hour between tries when a store's new flyer isn't out yet (see flyerNotOut).
 const RETRY_MINUTES = 60;
 
-function saveRows(store, source, items) {
+// `fallback`: a smaller flyer from elsewhere (Flipp for a Loblaw banner), saved even when it's
+// under half of last week's; the store is fetched again while that's so (see refreshStale).
+function saveRows(store, source, items, { fallback = false } = {}) {
   // each store's price history is its own entry, so saving one store doesn't rewrite the rest
   const key = /** @type {`history:${string}`} */ (`history:${store.id}`);
   return historyLock(async () => {
     const history = (await getLocal(key)) ?? {};
     const week = flyerWeek(lastFlyerStart());
     // a near-empty flyer early in the week: keep what's saved and try again later
-    if (flyerNotOut(items.length, history, week, { priced: pricedCount(items) })) {
+    if (!fallback && flyerNotOut(items.length, history, week, { priced: pricedCount(items) })) {
       const last = lastWeekCount(history, week);
       throw Object.assign(new Error(`${items.length} items${last ? ` (last week had ${last})` : ""}: the new flyer isn't out yet; ${last ? "kept the earlier one, " : ""}trying again in ${RETRY_MINUTES} minutes`), { skip: true, retry: true });
     }
@@ -237,18 +239,48 @@ async function fetchApiStore(store, postal) {
   if (choice && !choice.store) throw noneNearby(choice.nearestKm);
   const known = choice?.store ?? null;
   await setStatus({ store: store.name, message: known ? `reading ${known.name}` : `finding the store nearest ${postal}` });
-  const { origin } = store.kind === "sobeys" ? SOBEYS_SITES[store.site] : PCX_BANNERS[store.banner];
-  const got = store.kind === "sobeys"
-    ? await runHidden(origin, "sobeys", [SOBEYS_SITES[store.site].algoliaKey, area.point, placeWords(area.place.split(" (")[0]), known])
-    : await runHidden(origin, "pcexpress", [store.banner, area.point, known]);
+  if (store.kind === "pcexpress") return fetchPcx(store, area, known);
+  const { origin, algoliaKey } = SOBEYS_SITES[store.site];
+  const got = await runHidden(origin, "sobeys", [algoliaKey, area.point, placeWords(area.place.split(" (")[0]), known]);
   if (!got.store) {
     await saveStoreChoice(store.id, { fsa: area.fsa, store: null, nearestKm: got.nearestKm, checkedAt: Date.now() });
     throw noneNearby(got.nearestKm);
   }
   const shop = got.store;
-  const items = store.kind === "sobeys" ? parseSobeysHits(got.hits, undefined, origin) : parsePcxTiles(got.tiles, origin);
   if (!known) await saveStoreChoice(store.id, { fsa: area.fsa, store: shop });
-  return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.name})` };
+  return { rows: await saveRows(store, shop.name, parseSobeysHits(got.hits, undefined, origin)), name: `${store.name} (${shop.name})` };
+}
+
+// A Loblaw banner from PC Express, or from Flipp when PC Express fails or has no flyer (No
+// Frills and Loblaws had none all week on 2026-12-10). Flipp has only the printed flyer, for the
+// postal area rather than the store, so early in the week PC Express is tried again hourly.
+async function fetchPcx(store, area, known) {
+  const { origin, flipp } = PCX_BANNERS[store.banner];
+  /** @type {string} */
+  let why;
+  try {
+    const got = await runHidden(origin, "pcexpress", [store.banner, area.point, known]);
+    if (!got.store) {
+      await saveStoreChoice(store.id, { fsa: area.fsa, store: null, nearestKm: got.nearestKm, checkedAt: Date.now() });
+      throw noneNearby(got.nearestKm);
+    }
+    if (!known) await saveStoreChoice(store.id, { fsa: area.fsa, store: got.store });
+    const items = parsePcxTiles(got.tiles, origin);
+    if (items.length) return { rows: await saveRows(store, got.store.name, items), name: `${store.name} (${got.store.name})` };
+    why = "PC Express has no flyer items";
+  } catch (err) {
+    const e = /** @type {Error & { skip?: boolean, retry?: boolean }} */ (err);
+    if (e.skip && !e.retry) throw e; // no store nearby
+    why = `PC Express: ${e.message}`;
+  }
+  await setStatus({ store: store.name, message: `${why}; reading Flipp` });
+  try {
+    const { flyer, items } = await readFlipp(store, area, flipp);
+    const rows = await saveRows(store, `Flipp flyer ${flyer.id}`, items, { fallback: true });
+    return { rows, name: `${store.name} (${area.fsa} flyer from Flipp; ${why})`, retry: flyerJustSwitched() };
+  } catch (err) {
+    throw Object.assign(new Error(`${why}; Flipp: ${/** @type {Error} */ (err).message}`), { retry: flyerJustSwitched() });
+  }
 }
 
 // Farm Boy publishes no store coordinates, so data/farmboy-stores.json (built by
@@ -290,13 +322,18 @@ async function fetchFarmBoy(store, postal) {
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.id})` };
 }
 
-// Walmart and Shoppers Drug Mart, from Flipp's app API (see lib/flipp.js): the weekly flyer
-// for the postal area, then each item's details for its size, a few at a time. Details are
-// cached by item id, per store, so a second fetch of the same flyer asks only for what's
-// missing. A 403 or 429 means Flipp wants fewer requests: stop at once, keep what's cached,
-// and try again on the next update.
+// Walmart and Shoppers Drug Mart, from Flipp's app API (see lib/flipp.js).
 async function fetchFlipp(store, postal) {
   const area = await areaFor(postal);
+  const { flyer, items } = await readFlipp(store, area, store.merchant ?? store.name);
+  return { rows: await saveRows(store, `Flipp flyer ${flyer.id}`, items), name: store.name };
+}
+
+// The merchant's weekly flyer for the postal area, then each item's details for its size, a
+// few at a time. Details are cached by item id, per store, so a second fetch of the same flyer
+// asks only for what's missing. A 403 or 429 means Flipp wants fewer requests: stop at once,
+// keep what's cached, and try again on the next update.
+async function readFlipp(store, area, merchant) {
   const getJson = async (url) => {
     const res = await politeFetch(url);
     if (res.status === 403 || res.status === 429) throw new Error(`Flipp answered HTTP ${res.status}; stopped, will try again next update`);
@@ -304,7 +341,7 @@ async function fetchFlipp(store, postal) {
     return res.json();
   };
   await setStatus({ store: store.name, message: `finding the flyer for ${area.fsa}` });
-  const flyer = pickFlyer((await getJson(flyersUrl(area.fsa))).flyers ?? [], store.merchant ?? store.name);
+  const flyer = pickFlyer((await getJson(flyersUrl(area.fsa))).flyers ?? [], merchant);
   if (!flyer) throw skipped(`no weekly flyer for ${area.fsa}, skipped`);
   const ids = flyerItemIds(await getJson(flyerUrl(flyer.id)));
   if (!ids.length) throw new Error("no items in the flyer");
@@ -329,7 +366,7 @@ async function fetchFlipp(store, postal) {
   /** @type {import("./lib/types.js").Item[]} */
   const items = uniqueItems(ids.map((id) => details[id]).filter((i) => i != null));
   if (!items.length) throw new Error("no grocery items found in the flyer");
-  return { rows: await saveRows(store, `Flipp flyer ${flyer.id}`, items), name: store.name };
+  return { flyer, items };
 }
 
 // --- update -------------------------------------------------------------------------
@@ -386,7 +423,8 @@ async function updateStores(storeIds) {
     await setStatus({ store: store.name, message: "starting" });
     try {
       const fetcher = { metro: fetchMetroSite, farmboy: fetchFarmBoy, flipp: fetchFlipp }[store.kind] ?? fetchApiStore;
-      const { rows, name } = await fetcher(store, settings.postalCode);
+      const { rows, name, retry: again } = await fetcher(store, settings.postalCode);
+      if (again) retry = true;
       await setStatus({ log: `${name}: ${rows.length} items (${rows.filter((r) => r.flags.length).length} flagged)` });
     } catch (err) {
       const e = /** @type {Error & { skip?: boolean, retry?: boolean }} */ (err);

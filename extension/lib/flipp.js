@@ -1,4 +1,5 @@
-// Walmart and Shoppers Drug Mart, through Flipp's app API (backflipp.wishabi.com). walmart.ca's
+// Walmart, Shoppers Drug Mart, and the Loblaw banners when PC Express has no flyer for them
+// (see fetchApiStore), through Flipp's app API (backflipp.wishabi.com). walmart.ca's
 // flyer is a Flipp embed and its own pages answer scripts with a CAPTCHA; shoppersdrugmart.ca
 // answers them with 403. The API that the Flipp app uses answers plain requests. It isn't
 // documented, so it can change.
@@ -34,13 +35,14 @@ export const itemUrl = (id) => `${FLIPP_API}/items/${id}?locale=en`;
 /**
  * The merchant's weekly flyer running at `now` (the latest to start, if two overlap), or null.
  * Walmart also lists catalogues ("Toy Shop", "Holiday Gifting"); the weekly one is "Flyer".
+ * The Loblaw banners' is "Weekly Flyer - Valid Thursday, December 10 - Wednesday, December 16".
  * @param {any[]} flyers @param {string} merchant @param {Date} [now]
  * @returns {{ id: number, validTo: string } | null}
  */
 export function pickFlyer(flyers, merchant, now = new Date()) {
   const t = now.getTime();
   const running = flyers
-    .filter((f) => f.merchant === merchant && f.name === "Flyer")
+    .filter((f) => f.merchant === merchant && /^(?:weekly )?flyer\b/i.test(f.name))
     .filter((f) => Date.parse(f.valid_from) <= t && t <= Date.parse(f.valid_to))
     .sort((a, b) => Date.parse(b.valid_from) - Date.parse(a.valid_from));
   return running[0] ? { id: running[0].id, validTo: running[0].valid_to } : null;
@@ -78,6 +80,7 @@ export function sizeIn(text) {
   const t = text.replace(/#[\d/\s.]+/g, " ").replace(/\s+/g, " ");
   if (/varieties and sizes|sizes vary/i.test(t)) return null;
   if (/\d\s*-\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)\b/i.test(t)) return null; // a range: "24 - 100 sheets"
+  if (/\d\s*\/\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)\b/i.test(t)) return null; // a choice: "650/900 g"
   const found = [...new Set([...t.matchAll(SIZES)].map((m) => m[0].replace(/\s+/g, " ").toLowerCase()))];
   if (found.length !== 1) return null;
   const m = found[0].match(GROCERY_SIZE);
@@ -110,6 +113,8 @@ export function parseFlippItem(item) {
   const name = item?.name?.replace(/\s+/g, " ").replace(/[.\s]+$/, "").trim();
   const total = parseFloat(item?.current_price);
   if (!name || !(total > 0)) return null;
+  // the Loblaw banners' meat and produce: $4.44 "lb", often with "9.79/kg" in the description
+  if (/^\s*lb\s*$/i.test(item.price_text ?? "")) return byWeight(item, name, total);
   // "Selected Types & Sizes": the name's size is one of several
   const size = sizeIn(item.description) ?? (/sizes/i.test(item.description ?? "") ? null : sizeInName(name));
   if (!size || !parseSize(size)) return null;
@@ -121,18 +126,58 @@ export function parseFlippItem(item) {
   const start = item.valid_from?.slice(0, 10);
   const flyerStart = item.flyer_valid_from?.slice(0, 10);
   const brand = item.brand && !name.toLowerCase().startsWith(item.brand.toLowerCase()) ? item.brand : null;
-  /** @type {string | null} */
-  let url = null;
-  try { url = item.ttm_url ? new URL(item.ttm_url).origin + new URL(item.ttm_url).pathname : null; } catch {}
   return {
     name,
     brand,
     price,
     regularPrice: off > 0 ? Math.round((price + off) * 100) / 100 : null,
     size,
-    url,
-    ...(count > 1 ? { offer: `${count} for $${total.toFixed(2)}` } : item.sale_story ? { offer: item.sale_story } : {}),
+    url: pageOf(item),
+    ...offerOf(item, count > 1 ? `${count} for $${total.toFixed(2)}` : null),
     endsAt: item.valid_to?.slice(0, 10) ?? null,
     ...(start && flyerStart && start > flyerStart ? { startsAt: start } : {}),
   };
+}
+
+const LB_PER_KG = 2.20462;
+
+/** An item priced per pound, as the price per kg: the description's when it agrees (Walmart's
+ *  can give two: "$9.88/kg, $8.78/kg" for $3.98/lb), else worked out.
+ *  @param {any} item @param {string} name @param {number} perLb @returns {import("./types.js").Item} */
+function byWeight(item, name, perLb) {
+  const worked = perLb * LB_PER_KG;
+  const stated = [...(item.description ?? "").matchAll(/(\d+(?:\.\d+)?)\s*\/\s*kg\b/gi)]
+    .map((m) => parseFloat(m[1]))
+    .find((kg) => Math.abs(kg - worked) <= worked * 0.02);
+  const price = stated ?? Math.round(worked * 100) / 100;
+  const off = parseFloat(item.dollars_off);
+  return {
+    name,
+    brand: null,
+    price,
+    regularPrice: off > 0 ? Math.round((((perLb + off) * price) / perLb) * 100) / 100 : null,
+    size: "/kg",
+    url: pageOf(item),
+    ...offerOf(item, null),
+    endsAt: item.valid_to?.slice(0, 10) ?? null,
+  };
+}
+
+/** The deal's label: a multi-buy, a price for PC Optimum members only ("Member Price",
+ *  "Members save $6"), or the sale's own ("SAVE 50%", "Rollback").
+ *  @param {any} item @param {string | null} multi */
+function offerOf(item, multi) {
+  const members = /member/i.test(`${item.pre_price_text ?? ""} ${item.sale_story ?? ""}`);
+  const offer = [multi, members ? "PC Optimum members" : null].filter(Boolean).join(", ") || item.sale_story;
+  return offer ? { offer } : {};
+}
+
+/** The product page, without tracking parameters. @param {any} item @returns {string | null} */
+function pageOf(item) {
+  try {
+    const url = new URL(item.ttm_url);
+    return url.protocol === "https:" ? url.origin + url.pathname : null;
+  } catch {
+    return null;
+  }
 }

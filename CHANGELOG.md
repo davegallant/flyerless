@@ -6,6 +6,11 @@
   items with one size are kept, about 50 a week. Weekend-only deals show on their days.
 - Multi-buys from Flipp ("2 for $7") are priced per item, and deals that start partway through
   the flyer stay hidden until they start.
+- When a Loblaw-owned chain (No Frills, Loblaws, Zehrs and the others) has no flyer on its own
+  site, its printed flyer comes from Flipp instead, for your postal area. No Frills and Loblaws
+  had none from December 10.
+- Flipp flyers: meat and produce priced per pound are read per kg, PC Optimum members' prices
+  say so, and a choice of sizes ("650/900 g") no longer passes as one size.
 - Walmart no longer takes a size from mid-name ("5G" phones, "carrots 1.36 kg or celery").
 
 ## 0.2.0 - 2026-12-13

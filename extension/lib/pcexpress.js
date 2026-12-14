@@ -11,17 +11,18 @@ import { MAX_STORE_KM, distanceKm } from "./geo.js";
 import { pause } from "./polite.js";
 import { formatSize as format } from "./units.js";
 
-// banner id (as the API names it) -> the site whose page the requests go through
+// banner id (as the API names it) -> the site whose page the requests go through, and the
+// banner's merchant name on Flipp (the fallback when PC Express has no flyer)
 export const PCX_BANNERS = {
-  nofrills: { origin: "https://www.nofrills.ca" },
-  superstore: { origin: "https://www.realcanadiansuperstore.ca" },
-  loblaw: { origin: "https://www.loblaws.ca" },
-  zehrs: { origin: "https://www.zehrs.ca" },
-  rass: { origin: "https://www.atlanticsuperstore.ca" }, // Atlantic Superstore: NS, NB, PE
-  dominion: { origin: "https://www.newfoundlandgrocerystores.ca" }, // Dominion: NL
-  independent: { origin: "https://www.yourindependentgrocer.ca" },
-  maxi: { origin: "https://www.maxi.ca" }, // QC, and 2 in NB
-  provigo: { origin: "https://www.provigo.ca" }, // QC
+  nofrills: { origin: "https://www.nofrills.ca", flipp: "No Frills" },
+  superstore: { origin: "https://www.realcanadiansuperstore.ca", flipp: "Real Canadian Superstore" },
+  loblaw: { origin: "https://www.loblaws.ca", flipp: "Loblaws" },
+  zehrs: { origin: "https://www.zehrs.ca", flipp: "Zehrs" },
+  rass: { origin: "https://www.atlanticsuperstore.ca", flipp: "Atlantic Superstore" }, // Atlantic Superstore: NS, NB, PE
+  dominion: { origin: "https://www.newfoundlandgrocerystores.ca", flipp: "Dominion" }, // Dominion: NL
+  independent: { origin: "https://www.yourindependentgrocer.ca", flipp: "Your Independent Grocer" },
+  maxi: { origin: "https://www.maxi.ca", flipp: "Maxi" }, // QC, and 2 in NB
+  provigo: { origin: "https://www.provigo.ca", flipp: "Provigo" }, // QC
 };
 
 // The flyer's aisles ("Aisle" filter) to read. Superstore's flyer is two-thirds general

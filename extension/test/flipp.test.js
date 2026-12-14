@@ -126,3 +126,43 @@ test("no size from the name when the description says sizes vary", () => {
   assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types & Sizes" }), null);
   assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types" })?.size, "650 mL");
 });
+
+// No Frills and Loblaws items, as backflipp.wishabi.com answered on 2026-12-13
+test("a Loblaw banner's weekly flyer", () => {
+  const list = [
+    { id: 8259730, merchant: "No Frills", name: "Weekly Flyer - Valid Thursday, December 10 - Wednesday, December 16", valid_from: "2026-12-10T00:00:00-05:00", valid_to: "2026-12-16T23:59:59-05:00" },
+    { id: 8239030, merchant: "No Frills", name: "Catering Brochure", valid_from: "2026-11-26T00:00:00-05:00", valid_to: "2027-06-30T23:59:59-04:00" },
+  ];
+  assert.equal(pickFlyer(list, "No Frills", new Date("2026-12-13T12:00:00-05:00"))?.id, 8259730);
+});
+
+test("a choice of sizes gives no size", () => {
+  assert.equal(sizeIn("ST-HUBERT OR SWISS CHALET POT PIES, 650/900 g"), null);
+  assert.equal(sizeIn("MINUTE RICE, 1.2 / 1.4 kg"), null);
+  assert.equal(sizeIn("4.39/kg\njambon"), null);
+});
+
+test("a price per pound, as the price per kg", () => {
+  const breast = { name: "CHICKEN BREAST", current_price: "4.44", price_text: "lb", description: "boneless, skinless\n9.79/kg", sale_story: "SAVE 36%", valid_to: "2026-12-16T23:59:59-05:00", ttm_url: "https://www.nofrills.ca/p/20559641_KG?x=1" };
+  assert.deepEqual(parseFlippItem(breast), {
+    name: "CHICKEN BREAST", brand: null, price: 9.79, regularPrice: null, size: "/kg",
+    url: "https://www.nofrills.ca/p/20559641_KG", offer: "SAVE 36%", endsAt: "2026-12-16",
+  });
+  // no per-kg price given: worked out, and the regular price scaled the same way
+  const squash = { name: "BUTTERNUT SQUASH OR SWEET POTATOES", current_price: "1.5", price_text: "lb", description: "PRODUCT OF CANADA", dollars_off: 0.5, sale_story: "SAVE 50¢ lb" };
+  assert.equal(parseFlippItem(squash)?.price, 3.31);
+  assert.equal(parseFlippItem(squash)?.regularPrice, 4.41);
+  // a price per pound or each isn't one per kg
+  assert.equal(parseFlippItem({ name: "BLUEBERRIES, each, GRAPES", current_price: "3.99", price_text: "lb/ea.", description: "" }), null);
+});
+
+test("a price for PC Optimum members says so", () => {
+  const sauce = { name: "CATELLI GARDEN SELECT SAUCE, 600 ML", current_price: "0.98", pre_price_text: "Member Price", description: "Selected varieties\n\nSauce", sale_story: "Members Save 71¢" };
+  assert.equal(parseFlippItem(sauce)?.offer, "PC Optimum members");
+  assert.equal(parseFlippItem(sauce)?.size, "600 mL");
+});
+
+test("of two per-kg prices, the one that matches the price per pound", () => {
+  const pork = { name: "Fletcher's fresh pork tenderloin", current_price: "3.98", price_text: "lb", description: "Cryovac 2-pack\n#31330154.\n$9.88/kg, $8.78/kg.", sale_story: "Rollback" };
+  assert.equal(parseFlippItem(pork)?.price, 8.78);
+});

@@ -99,6 +99,9 @@ $5.99.
 - Walmart's and Shoppers Drug Mart's flyers come from Flipp, the flyer app, which gets them from
   the stores. Only groceries and household items with a size are kept: the flyers' toys,
   electronics, clothes and beauty products are left out.
+- When a Loblaw-owned chain's site has no flyer (No Frills and Loblaws had none for a week in
+  December 2026), its printed flyer comes from Flipp instead: fewer items, for your area rather
+  than your store. The site is tried again each hour early in the week.
 - Every request waits a small random time first, so they don't go out in bursts.
 
 Store websites and their data services aren't public interfaces, so a site change can stop one
