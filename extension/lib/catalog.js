@@ -97,9 +97,15 @@ const hay = (r) => {
   return h;
 };
 
-/** Every word (or its singular) must start a word in brand + name, accents and case aside. */
+// What a search word also finds: names that spell a brand out ("Coca-Cola Soda" for "coke";
+// most stores write Coca-Cola, and No Frills' flyer only that).
+const ALSO = { coke: ["coca cola"] };
+
+/** Every word (or its singular, or what ALSO lists for it) must start a word in brand + name,
+ *  accents and case aside. */
 export function search(rows, term) {
-  const words = fold(term).split(" ").filter(Boolean).map((w) => forms(w).map((f) => ` ${f}`));
+  const words = fold(term).split(" ").filter(Boolean)
+    .map((w) => [...forms(w), ...(ALSO[w] ?? [])].map((f) => ` ${f}`));
   if (!words.length) return [];
   return rows
     .filter((r) => {

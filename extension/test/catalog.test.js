@@ -70,6 +70,7 @@ test("search ignores case, accents and plurals", () => {
     { name: "Roma Tomato", price: 1, size: "1 ea" },
     { name: "Strawberry Jam", price: 3, size: "250 ml" },
     { name: "Ben & Jerry's Ice Cream", price: 6, size: "473 ml" },
+    { name: "COCA-COLA or PEPSI SOFT DRINKS", price: 4.25, size: "6 x 710 mL" },
   ], {});
   const names = (q) => search(rows, q).map((r) => r.name);
   assert.deepEqual(names("apples"), ["Gala Apple"]);
@@ -77,6 +78,7 @@ test("search ignores case, accents and plurals", () => {
   assert.deepEqual(names("tomatoes"), ["Roma Tomato"]);
   assert.deepEqual(names("strawberries"), ["Strawberry Jam"]);
   assert.deepEqual(names("ben jerry"), ["Ben & Jerry's Ice Cream"]);
+  assert.deepEqual(names("coke"), ["COCA-COLA or PEPSI SOFT DRINKS"]);
 });
 
 test("a flyer far smaller than last week's looks unpublished, only early in the week", () => {
