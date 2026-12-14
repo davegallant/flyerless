@@ -16,8 +16,7 @@ Thrifty Foods, Farm Boy, Walmart and Shoppers Drug Mart. You get the ones near y
 ## Install
 
 - **Chrome:** [Flyerless on the Chrome Web Store](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago).
-- **Firefox:** [Flyerless on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/flyerless/)
-  (in review; the link works once Mozilla approves it).
+- **Firefox:** [Flyerless on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/flyerless/).
 
 Both update themselves.
 
@@ -156,8 +155,8 @@ keeps a copy in `~/.config/extension-publishing.env`. The **Check store credenti
 
 - **Chrome Web Store:** [listed](https://chromewebstore.google.com/detail/flyerless/mlfakadcgjmlkcpckbbnpijhcambkago)
   (listing text and images: [docs/store-listing.md](docs/store-listing.md), `just store-images`).
-- **Firefox Add-ons:** [listing](https://addons.mozilla.org/en-US/firefox/addon/flyerless/),
-  0.1.0 in review. A tag submits the new version for review; the workflow doesn't wait for it.
+- **Firefox Add-ons:** [listed](https://addons.mozilla.org/en-US/firefox/addon/flyerless/).
+  A tag submits the new version to Mozilla; the workflow doesn't wait for its review.
 
 ## Limitations
 
