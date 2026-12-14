@@ -1,4 +1,4 @@
-// Walmart, Shoppers Drug Mart, and the Loblaw banners when PC Express has no flyer for them
+// Walmart, Shoppers Drug Mart, Giant Tiger, and the Loblaw banners when PC Express has no flyer for them
 // (see fetchApiStore), through Flipp's app API (backflipp.wishabi.com). walmart.ca's
 // flyer is a Flipp embed and its own pages answer scripts with a CAPTCHA; shoppersdrugmart.ca
 // answers them with 403. The API that the Flipp app uses answers plain requests. It isn't
@@ -66,11 +66,12 @@ export function flyerItemIds(flyer) {
   return [...new Set(ids)];
 }
 
-const GROCERY_SIZE = /^(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|sheets)$/i;
-const SIZES = /(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)\b(?!\s*per\b)/gi;
+const GROCERY_SIZE = /^(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|lb|ml|l|sheets)$/i;
+const SIZES = /(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|lb|ml|l|sheets)\b(?!\s*per\b)/gi;
 
 /**
- * The size in a description or name: "454 g", "16 x 100 g", "3.85 L". Null when there's none,
+ * The size in a description or name: "454 g", "16 x 100 g", "3.85 L", "3 lb" (Giant Tiger's
+ * bags of produce). Null when there's none,
  * or when it offers a choice ("400 g or shreds 320 g", "Selected varieties and sizes"), which
  * gives no single unit price.
  * @param {string | null | undefined} text
@@ -79,8 +80,8 @@ export function sizeIn(text) {
   if (!text) return null;
   const t = text.replace(/#[\d/\s.]+/g, " ").replace(/\s+/g, " ");
   if (/varieties and sizes|sizes vary/i.test(t)) return null;
-  if (/\d\s*-\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)\b/i.test(t)) return null; // a range: "24 - 100 sheets"
-  if (/\d\s*\/\s*\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)\b/i.test(t)) return null; // a choice: "650/900 g"
+  if (/\d\s*-\s*\d+(?:[.,]\d+)?\s*(?:kg|g|lb|ml|l|sheets)\b/i.test(t)) return null; // a range: "24 - 100 sheets"
+  if (/\d\s*\/\s*\d+(?:[.,]\d+)?\s*(?:kg|g|lb|ml|l|sheets)\b/i.test(t)) return null; // a choice: "650/900 g"
   const found = [...new Set([...t.matchAll(SIZES)].map((m) => m[0].replace(/\s+/g, " ").toLowerCase()))];
   if (found.length !== 1) return null;
   const m = found[0].match(GROCERY_SIZE);
@@ -94,15 +95,18 @@ export function sizeIn(text) {
  * "WONDER WHITE or WHOLE WHEAT BREAD 675g"). Shoppers names a deal's products with a size
  * for some of them ("McCAIN SUPERFRIES (650g) or PILSBURY TOASTER STRUDEL (6's)"); a size
  * in parentheses or mid-name ("MAGNAVOX 4L AIR FRYER or ESPRESSO MAKER") is one product's.
- * Sets and kits ("FRAGRANCE SET Contains: ... 100mL") aren't priced by size.
+ * Sets and kits ("FRAGRANCE SET Contains: ... 100mL") aren't priced by size. Giant Tiger leads
+ * with a bag's weight in pounds ("5 lb russet potatoes"); only pounds may lead, since "5G"
+ * leads phone names.
  * @param {string} name
  */
 export function sizeInName(name) {
   if (/\(\s*[\d.,]+\s*(?:kg|g|ml|l)\s*\)/i.test(name) || /\b(?:set|kit)\b/i.test(name)) return null;
   const size = sizeIn(name);
   if (!size) return null;
-  const end = name.replace(/[.\s]+$/, "").match(/(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|ml|l|sheets)$/i);
-  return end && sizeIn(end[0]) === size ? size : null;
+  const end = name.replace(/[.\s]+$/, "").match(/(?:\d+\s*x\s*)?\d+(?:[.,]\d+)?\s*(?:kg|g|lb|ml|l|sheets)$/i);
+  const lead = name.match(/^\d+(?:[.,]\d+)?\s*lb\b/i);
+  return [end, lead].some((m) => m && sizeIn(m[0]) === size) ? size : null;
 }
 
 /**

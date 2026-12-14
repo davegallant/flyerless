@@ -64,13 +64,13 @@ ranked by unit price.
 | `alarms` | Refreshes the flyers every Thursday at 6 a.m., when stores switch to the new week, and checks each morning for sales that ended mid-week. |
 | `offscreen` | The Sobeys-owned chains (Sobeys, FreshCo, Safeway, Thrifty Foods) and the Loblaw-owned ones (No Frills, Real Canadian Superstore, Loblaws, Zehrs, Your Independent Grocer, Atlantic Superstore, Dominion, Maxi, Provigo) serve their flyer data only to their own pages. The extension opens a hidden offscreen document that frames a page from the store's site (its robots.txt) and requests the flyer data from there, without opening a tab. |
 | `declarativeNetRequestWithHostAccess` | Those sites send X-Frame-Options and Content-Security-Policy headers that stop their pages loading in a frame. A session rule removes those two headers only for the store's robots.txt, only when it's loaded as a frame outside any tab (the extension's own offscreen document). Pages the user visits in tabs are never changed. |
-| Host permissions | Each listed host is a grocery store site the extension reads flyer data from, plus backflipp.wishabi.com (Flipp), which serves Walmart's and Shoppers Drug Mart's flyers, and a Loblaw-owned chain's when its own site has none. No other sites. |
+| Host permissions | Each listed host is a grocery store site the extension reads flyer data from, plus backflipp.wishabi.com (Flipp), which serves Walmart's, Shoppers Drug Mart's and Giant Tiger's flyers, and a Loblaw-owned chain's when its own site has none. No other sites. |
 | Content script | Runs only on those stores' robots.txt pages, inside the extension's hidden frame, to make the flyer data requests from the store's own site. It doesn't run in pages the user visits. |
 
 **Remote code:** No, I am not using remote code. All JavaScript is in the package.
 
 **Data usage:** tick **Location**. The first three characters of the postal code go to Flipp to
-find the area's Walmart and Shoppers Drug Mart flyers; other stores receive only the nearest store, worked out in the
+find the area's Walmart, Shoppers Drug Mart and Giant Tiger flyers; other stores receive only the nearest store, worked out in the
 browser. Nothing else is collected.
 
 Certify all three: not sold to third parties; not used or transferred for purposes unrelated to

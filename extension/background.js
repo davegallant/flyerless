@@ -322,7 +322,7 @@ async function fetchFarmBoy(store, postal) {
   return { rows: await saveRows(store, shop.name, items), name: `${store.name} (${shop.id})` };
 }
 
-// Walmart and Shoppers Drug Mart, from Flipp's app API (see lib/flipp.js).
+// Walmart, Shoppers Drug Mart and Giant Tiger, from Flipp's app API (see lib/flipp.js).
 async function fetchFlipp(store, postal) {
   const area = await areaFor(postal);
   const { flyer, items } = await readFlipp(store, area, store.merchant ?? store.name);

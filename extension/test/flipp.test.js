@@ -122,6 +122,22 @@ test("a size in the name only when it's the whole item's", () => {
   assert.equal(sizeInName("PHILOSOPHY BODY & HAIR FRAGRANCE MIST DISCOVERY SET Contains: Vanilla Hug and Coconut Rush Body Mist 30mL."), null);
 });
 
+// Giant Tiger, 2026-12-09: produce sold by the bag, sized in pounds
+test("bags sized in pounds, in the description or leading the name", () => {
+  assert.equal(sizeIn("3 lb bagged Product of Canada\nCanada Fancy Grade\n#1284787/334218"), "3 lb");
+  assert.equal(sizeInName("5 lb russet potatoes"), "5 lb");
+  assert.equal(sizeInName("2 lb clementines or mandarins"), "2 lb");
+  assert.equal(sizeInName("5 G phone"), null); // only pounds lead a name
+  assert.equal(sizeIn("2-3 lb Assorted"), null);
+  assert.equal(sizeIn("$3.98/lb, $8.78/kg"), null);
+  const item = parseFlippItem({
+    name: "5 lb russet potatoes", current_price: "0.97", price_text: "",
+    description: "Product of Canada\nCanada No.1 Grade\n#1286631/645587", valid_to: "2026-12-15T23:59:59-05:00",
+  });
+  assert.equal(item?.size, "5 lb");
+  assert.equal(item?.price, 0.97);
+});
+
 test("no size from the name when the description says sizes vary", () => {
   assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types & Sizes" }), null);
   assert.equal(parseFlippItem({ name: "PC Salsa 650ML", current_price: "3.50", description: "Selected Types" })?.size, "650 mL");

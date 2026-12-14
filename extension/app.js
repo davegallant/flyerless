@@ -43,6 +43,7 @@ const STORE_MARKS = {
   "Farm Boy": ["FB", "#940A22", "#fff"],
   "Walmart": ["W", "#0071DC", "#FFC220"],
   "Shoppers Drug Mart": ["SD", "#CC0000", "#fff"],
+  "Giant Tiger": ["GT", "#000", "#fff"],
 };
 
 const storeMark = (store) =>

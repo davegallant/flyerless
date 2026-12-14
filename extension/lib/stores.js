@@ -31,4 +31,7 @@ export const STORES = [
   // shoppersdrugmart.ca answers scripts with 403; Quebec's stores are Pharmaprix, a different
   // merchant on Flipp, so there it finds no flyer and is skipped.
   { id: "shoppers", name: "Shoppers Drug Mart", kind: "flipp", merchant: "Shoppers Drug Mart", enabled: true },
+  // gianttiger.com rate-limits scripts after a couple of requests; Flipp has its weekly flyer
+  // (Wednesday to Tuesday). No stores in BC, where it finds no flyer and is skipped.
+  { id: "gianttiger", name: "Giant Tiger", kind: "flipp", merchant: "Giant Tiger", enabled: true },
 ];

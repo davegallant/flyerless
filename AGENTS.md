@@ -84,6 +84,14 @@ Technical notes for agents working on Flyerless. The user-facing overview is in 
   - Weekend-only deals (Coke and Pepsi 6 x 710 mL, 2 for $7) are items of their own with their
     own `valid_from`/`valid_to`. One starting after the flyer does gets `startsAt`, and the app
     hides it until that day.
+- **Giant Tiger:** gianttiger.com (Shopify) answered `429 local_rate_limited` after two scripted
+  requests, so it's read from Flipp like Walmart. The flyer is "Weekly Flyer", Wednesday to
+  Tuesday; its sale end dates bring the daily check to it on Wednesday morning. Flipp had none
+  for Vancouver (no BC stores), and Quebec gets a flyer of its own.
+  - Benchmark (2026-12-13, London, ON): Flipp carries two pages, 23 products, 14 kept, 4 s.
+  - Produce is sold by the bag in pounds, in the name ("5 lb russet potatoes") or description
+    ("3 lb bagged"); `sizeIn` reads `lb`, and `sizeInName` lets only pounds lead a name. Most
+    of the rest give a range ("Assort., 480-785 g") and are dropped.
 
 ## Request pacing
 

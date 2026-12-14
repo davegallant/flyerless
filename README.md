@@ -11,7 +11,7 @@ stays in your browser.
 
 **Stores:** Metro, Food Basics, Super C, Maxi, Provigo, No Frills, Real Canadian Superstore,
 Loblaws, Zehrs, Your Independent Grocer, Atlantic Superstore, Dominion, Sobeys, FreshCo, Safeway,
-Thrifty Foods, Farm Boy, Walmart and Shoppers Drug Mart. You get the ones near your postal code.
+Thrifty Foods, Farm Boy, Walmart, Shoppers Drug Mart and Giant Tiger. You get the ones near your postal code.
 
 ## Install
 
@@ -92,10 +92,10 @@ $5.99.
 
 - Metro, Food Basics and Super C are read straight from their websites.
 - The Sobeys-owned chains (Sobeys, FreshCo, Safeway, Thrifty Foods) and the Loblaw-owned ones
-  (all the others above but Metro, Food Basics, Super C, Farm Boy, Walmart and Shoppers Drug Mart) block ordinary
+  (all the others above but Metro, Food Basics, Super C, Farm Boy, Walmart, Shoppers Drug Mart and Giant Tiger) block ordinary
   requests, so the extension loads their flyer data through a hidden frame on each site.
 - Farm Boy publishes a plain specials list for each store, which the extension reads directly.
-- Walmart's and Shoppers Drug Mart's flyers come from Flipp, the flyer app, which gets them from
+- Walmart's, Shoppers Drug Mart's and Giant Tiger's flyers come from Flipp, the flyer app, which gets them from
   the stores. Only groceries and household items with a size are kept: the flyers' toys,
   electronics, clothes and beauty products are left out.
 - When a Loblaw-owned chain's site has no flyer (No Frills and Loblaws had none for a week in
@@ -177,3 +177,5 @@ keeps a copy in `~/.config/extension-publishing.env`. The **Check store credenti
   item's size is a separate request. Items whose size isn't given, or that come in a choice of
   sizes or products, are left out: about 50 of Shoppers' 500. Its weekend-only deals show from
   Saturday to Sunday.
+- **Giant Tiger** has about 10 items a week: Flipp carries two pages of its flyer, and items in a
+  range of sizes ("480-785 g") are left out.

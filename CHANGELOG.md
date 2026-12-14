@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- New store: Giant Tiger (outside BC), from Flipp. Flipp carries two pages of its flyer, so
+  it's about 10 items a week.
+- Flipp flyers: produce in bags sized in pounds ("5 lb russet potatoes") is kept.
 - Top deals filtered to stores with no regular prices this week (Farm Boy, or a Loblaw-owned
   chain whose flyer came from Flipp) lists all their items by unit price instead of "No
   discounts found".
